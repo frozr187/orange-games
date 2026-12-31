@@ -39,14 +39,39 @@
 .row{display:flex;align-items:center;gap:10px;background:#ffffff10;border-radius:12px;padding:8px;margin-bottom:6px}.ri{font-size:26px}.rd{flex:1}.rd b{font-size:14px}.rd i{font-style:normal;color:#ffd84a;margin-left:6px}.rd small{display:block;font-size:11.5px;opacity:.8}
 .go{margin:0}
 .card.wide{width:min(90vw,400px)}.card h3{margin:-4px 0 6px;color:#ffb347;letter-spacing:3px;font-size:14px}.card p.l{font-size:13px;text-align:left}
+#scene{position:fixed;inset:0;display:none;flex-direction:column;z-index:6;overflow:hidden;background:linear-gradient(180deg,#3b2414 0%,#5a3820 55%,#2b1a0e 100%)}
+#scene.fadein{animation:fin .8s}@keyframes fin{from{opacity:0}}
+.room{position:absolute;inset:0;pointer-events:none}.room span{position:absolute}
+.win{position:absolute;left:8%;top:9%;width:120px;height:90px;border:6px solid #2b1a0e;border-radius:6px;background:linear-gradient(#0b1a33,#1d3a6b);box-shadow:inset 0 0 20px #000;overflow:hidden}
+.win i{position:absolute;color:#fff;font-style:normal;animation:fall 3s linear infinite}@keyframes fall{from{transform:translateY(-20px)}to{transform:translateY(100px)}}
+.floor{position:absolute;left:0;right:0;bottom:0;height:34%;background:repeating-linear-gradient(90deg,#4a2d17 0 60px,#432812 60px 62px)}
+.npc{position:absolute;right:6%;bottom:30%;text-align:center;transition:filter .3s,transform .3s}.npc.dim{filter:brightness(.55);transform:scale(.95)}
+.por{font-size:96px;line-height:1;filter:drop-shadow(0 8px 14px #000a)}.nm{display:inline-block;margin-top:4px;background:#ffb347;color:#2b1a0e;font-weight:900;padding:2px 10px;border-radius:8px;letter-spacing:2px;font-size:13px}
+.me{position:absolute;left:24%;bottom:26%;font-size:58px;opacity:.6;transition:all .3s}.me.on{opacity:1;transform:scale(1.15)}
+.hub{position:absolute;left:12px;right:12px;bottom:14px;display:flex;flex-direction:column;gap:2px}#scene.talk .hub{display:none}
+.loc{font-weight:900;font-size:20px;text-shadow:0 2px 6px #000}.loc small{display:block;font-size:12px;font-weight:400;opacity:.8}.hstat{font-size:13px;opacity:.9;margin:4px 0}
+.badge{background:#7CFC9A;color:#0b1a33;border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px}
+.dlg{display:none;position:absolute;left:10px;right:10px;bottom:12px;min-height:120px;background:#0d1626ee;border:2px solid #ffb34766;border-radius:16px;padding:12px 14px 14px;box-shadow:0 8px 30px #000a}
+#scene.talk .dlg{display:block}.who{font-weight:900;letter-spacing:2px;font-size:13px;margin-bottom:4px}.txt{font-size:16px;line-height:1.45;min-height:48px}
+.dlg.nar .txt{font-style:italic;opacity:.9}.nx{position:absolute;right:14px;bottom:8px;opacity:.7;animation:bob 1s infinite alternate}@keyframes bob{to{transform:translateY(3px)}}
+.ch{display:flex;flex-direction:column;gap:6px;margin-top:6px}.ch button{margin:0;background:#2aabee;color:#fff;font-size:15px;text-align:left}
+.zzz{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:22px;font-weight:700;background:#000d}
+#scene.sleep .zzz{display:flex;animation:fin .6s}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud"><div class="r1"><span id="h-score">🍊 0</span><span id="h-gold">💰 0</span><span id="h-wave"></span><button id="h-pause">⏸</button></div>
 <div class="bars"><div class="bar hp"><i id="b-hp"></i><b id="t-hp"></b></div><div class="bar mp"><i id="b-mp"></i><b id="t-mp"></b></div></div>
 <div class="xpr"><span id="h-lvl">1</span><div class="bar xpb"><i id="b-xp"></i></div></div><div id="chips"></div></div>
-<div id="skills"></div><div id="shop"></div><div id="ov"></div>
+<div id="skills"></div><div id="shop"></div>
+<div id="scene"><div class="room"><div class="floor"></div><div class="win"><i style="left:20%">❄</i><i style="left:60%;animation-delay:1s">❄</i><i style="left:40%;animation-delay:2s">🍊</i></div>
+<span style="left:52%;top:12%;font-size:30px">💡</span><span style="right:8%;top:14%;font-size:40px">🗺️</span><span style="left:40%;bottom:33%;font-size:44px">🔥</span>
+<span style="left:56%;bottom:33%;font-size:40px">🛠</span><span style="right:30%;top:30%;font-size:34px">📻</span><span style="left:4%;bottom:34%;font-size:46px">🛋</span>
+<span style="right:2%;bottom:34%;font-size:40px">🎄</span><span style="left:26%;top:32%;font-size:30px">🍉❓</span><span style="left:44%;top:26%;font-size:42px">🚪</span><span style="left:4%;top:44%;font-size:40px">🛏</span></div>
+<div class="npc"><div class="por">👨‍🔧</div><div class="nm">Д.БІЛЛ</div></div><div class="me">🤖</div><div class="hub"></div>
+<div class="dlg"><div class="who"></div><div class="txt"></div><div class="ch"></div><div class="nx">▼</div></div><div class="zzz"></div></div><div id="ov"></div>
 <script src="https://telegram.org/js/games.js"></script>
 <script src="../assets/common.js"></script>
 <script src="data.js"></script>
+<script src="story.js"></script>
 <script src="game.js"></script>
 </body></html>

@@ -11,7 +11,7 @@ const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.rando
 function newRun() {
   S = { phase: "intro", wave: 0, waveT: 0, waveLen: 30, items: [], fx: [], txt: [], score: 0, gold: 0, spawnT: 0, combo: 0,
         buffs: {}, anom: null, anomT: 0, boss: null, shopT: 0, offers: [], rerolls: 0, tab: "shop", paused: false,
-        stats: { caught: 0, dyn: 0, bosses: 0, anoms: 0 }, hole: null, wind: 0, sellArm: null, msg: [] };
+        stats: { caught: 0, dyn: 0, bosses: 0, anoms: 0 }, hole: null, wind: 0, sellArm: null, msg: [], chapter: 1, story: {} };
   H = { x: OG.W() / 2, tx: OG.W() / 2, lvl: 1, xp: 0, sp: 1, stp: 0, pts: { spd: 0, width: 0, magnet: 0, armor: 0, luck: 0, vit: 0 },
         sk: { q: 0, w: 0, e: 0, r: 0 }, cd: { q: 0, w: 0, e: 0, r: 0 }, hp: 100, mana: 100, inv: [],
         shield: 0, shieldT: 0, vortexT: 0, vortexR: 0, slowT: 0, slowAmt: 0, x2T: 0, olivier: 0 };
@@ -126,6 +126,7 @@ function endWave() {
   const gb = Math.round((10 + S.wave * 3) * D.goldMul); S.gold += gb; gainXP(6 * S.wave);
   H.hp = Math.min(D.maxHp, H.hp + D.maxHp * .3); H.mana = D.maxMana;
   for (const k in H.cd) H.cd[k] = 0; H.vortexT = H.shieldT = H.slowT = H.x2T = 0; H.shield = 0; S.buffs = {}; derive();
+  if (!S.story.base1 && S.wave >= 7 && S.stats.bosses >= 1) { S.lastBonus = gb; enterBase(); return; }
   S.phase = "shop"; S.shopT = SHOP_T; S.rerolls = 0; S.tab = H.sp > 0 ? "skills" : H.stp > 0 ? "stats" : "shop";
   if (S.offers.length < 2 || S.offers.every(o => o.sold)) S.offers = [genArtifact(D.luck, S.wave), genArtifact(D.luck, S.wave)];
   S.lastBonus = gb; renderShop(); $("shop").style.display = "flex";
@@ -274,7 +275,8 @@ function draw() {
   const W = OG.W(), Hh = OG.H(), by = basketY();
   const g = x.createLinearGradient(0, 0, 0, Hh);
   const tint = S.anom ? "#2a1846" : H && H.slowT > 0 ? "#1d3557" : "#173564";
-  g.addColorStop(0, "#081429"); g.addColorStop(1, tint); x.fillStyle = g; x.fillRect(0, 0, W, Hh);
+  const sky = CHAPTERS[(S.chapter || 1) - 1].sky;
+  g.addColorStop(0, sky[0]); g.addColorStop(1, S.anom || (H && H.slowT > 0) ? tint : sky[1]); x.fillStyle = g; x.fillRect(0, 0, W, Hh);
   x.fillStyle = "#ffffffcc";
   for (const s of snow) { s.y += s.v / 60; s.x += (S.wind || 0) / 60000; if (s.y > 1) { s.y = 0; s.x = Math.random(); } if (s.x > 1) s.x = 0; if (s.x < 0) s.x = 1; x.beginPath(); x.arc(s.x * W, s.y * Hh, s.r, 0, 7); x.fill(); }
   x.fillStyle = "#e8f1ff"; x.beginPath(); x.moveTo(0, Hh - 70);
@@ -329,7 +331,7 @@ function draw() {
 let hudT = 0;
 function hud() {
   $("h-score").textContent = `🍊 ${S.score}`; $("h-gold").textContent = `💰 ${Math.floor(S.gold)}`;
-  $("h-wave").textContent = S.phase === "wave" ? `Хвиля ${S.wave} · ${Math.max(0, Math.ceil(S.waveLen - S.waveT))} с` : S.phase === "shop" ? `Перерва` : "";
+  $("h-wave").textContent = S.phase === "wave" ? `Хвиля ${S.wave} · ${Math.max(0, Math.ceil(S.waveLen - S.waveT))} с` : S.phase === "shop" ? `Перерва` : S.phase === "base" ? "📍 База Д.Білла" : "";
   $("b-hp").style.width = (100 * H.hp / D.maxHp) + "%"; $("t-hp").textContent = `${Math.ceil(H.hp)} / ${D.maxHp}`;
   $("b-mp").style.width = (100 * H.mana / D.maxMana) + "%"; $("t-mp").textContent = `${Math.floor(H.mana)} / ${D.maxMana}`;
   $("h-lvl").textContent = H.lvl; $("b-xp").style.width = (H.lvl >= MAX_LVL ? 100 : 100 * H.xp / xpNeed(H.lvl)) + "%";
@@ -391,17 +393,20 @@ function renderShop() {
         <button class="plus" data-sk="${s.k}" ${canLearn(s.k) ? "" : "disabled"}>+</button></div>`;
     }
   }
-  $("shop").innerHTML = `<div class="sp"><div class="sh-h"><div><b>✅ Хвиля ${S.wave} пройдена</b><small>+${S.lastBonus} 💰 бонус · HP +30% · мана повна</small></div>
-    <div class="sh-t">⏱ <span id="sh-t">${Math.ceil(S.shopT)}</span></div></div>
+  const base = S.phase === "base";
+  $("shop").innerHTML = `<div class="sp"><div class="sh-h">${base ? `<div><b>🛠 Майстерня Д.Білла</b><small>Тут час не тисне — готуйся спокійно</small></div>`
+    : `<div><b>✅ Хвиля ${S.wave} пройдена</b><small>+${S.lastBonus} 💰 бонус · HP +30% · мана повна</small></div>
+    <div class="sh-t">⏱ <span id="sh-t">${Math.ceil(S.shopT)}</span></div>`}</div>
     <div class="sh-s">💰 <b>${Math.floor(S.gold)}</b> · ❤️ ${Math.ceil(H.hp)}/${D.maxHp} · 🎚 рівень ${H.lvl}</div>
     <div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${n}</button>`).join("")}</div>
-    <div class="sb">${body}</div><button class="go" data-go="1">⚔️ До бою (хвиля ${S.wave + 1})</button></div>`;
+    <div class="sb">${body}</div>${base ? `<button class="go" data-back="1">⬅️ Назад на базу</button>` : `<button class="go" data-go="1">⚔️ До бою (хвиля ${S.wave + 1})</button>`}</div>`;
 }
 $("shop").addEventListener("pointerdown", e => e.stopPropagation());
 $("shop").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.tab) { S.tab = d.tab; S.sellArm = null; }
   else if (d.go) { startWave(); return; }
+  else if (d.back) { $("shop").style.display = "none"; renderHub(); hud(); return; }
   else if (d.st && H.stp > 0) { H.pts[d.st]++; H.stp--; const hp = D.maxHp; derive(); if (d.st === "vit") H.hp += D.maxHp - hp; }
   else if (d.sk) learn(d.sk);
   else if (d.fa != null || d.ro != null) {
@@ -424,7 +429,7 @@ $("shop").addEventListener("click", e => {
 function gameOver() {
   if (S.phase === "over") return;
   S.phase = "over"; H.hp = 0;
-  const extra = `<div class="sub">Хвиля ${S.wave} · рівень ${H.lvl} · спіймано ${S.stats.caught} · босів ${S.stats.bosses}</div>`;
+  const extra = `<div class="sub">Розділ ${S.chapter} · хвиля ${S.wave} · рівень ${H.lvl} · спіймано ${S.stats.caught} · босів ${S.stats.bosses}</div>`;
   setTimeout(() => OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra, () => { newRun(); renderSkills(); startWave(); }), 700);
 }
 function loop(t) {
@@ -455,6 +460,8 @@ $("h-pause").addEventListener("pointerdown", e => { e.stopPropagation(); toggleP
 document.addEventListener("visibilitychange", () => { if (document.hidden && S && S.phase === "wave" && !S.paused) togglePause(); });
 
 newRun(); renderSkills(); hud();
+$("scene").addEventListener("pointerdown", e => e.stopPropagation());
+$("scene").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) hubAction(b.dataset.h); else tapDialog(); });
 OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Legends</h3>
 <p>Лови мандарини кошиком (веди пальцем), качай героя до <b>30 рівня</b> і виживай хвилями.</p>
 <p class="l">🌀 <b>Q</b> вихор · 🛡 <b>W</b> щит · ⏳ <b>E</b> сповільнення · 🎆 <b>R</b> ульта (з 6 рівня)<br>
