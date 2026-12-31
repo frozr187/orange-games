@@ -108,6 +108,7 @@ function pick() {
   return "man";
 }
 function spawn(kind, o = {}) {
+  if (S.anom === "pest" && ITEMS[kind].good && kind !== "buff" && Math.random() < .4) kind = "pfruit";
   const T = ITEMS[kind], W = OG.W();
   const it = { kind, ...T, x: o.x ?? 26 + Math.random() * (W - 52), y: o.y ?? -36, vx: 0,
                vy: o.vy ?? (150 + S.wave * 14 + Math.random() * 70) * (T.bad ? 1.08 : 1), rot: Math.random() * 6, vr: (Math.random() - .5) * 4, rain: o.rain };
@@ -119,11 +120,18 @@ function spawn(kind, o = {}) {
 function startWave() {
   S.wave++; S.phase = "wave"; S.waveT = 0; S.items = []; S.spawnT = .5; S.combo = 0; S.en = []; S.bul = []; S.pud = []; S.enT = 1.5;
   S.waveLen = S.wave % 5 === 0 ? 45 : 24 + Math.min(16, S.wave);
+  S.script = {}; S.defence = false;
+  const ch2 = S.chapter === 2;
+  if (ch2 && S.wave === 14 && !S.story.suit) { S.waveLen = 42; S.script.cata = true; S.script.noDie = true; }
+  if (ch2 && S.wave >= 15 && !S.story.ri) { S.waveLen = 55; S.script.gate = true; }
   S.boss = S.wave % 5 === 0 && S.chapter < 2 ? { x: OG.W() / 2, dir: 1, hp: 25 + S.wave * 5, max: 25 + S.wave * 5, vol: 2 } : null;
   $("shop").style.display = "none"; OG.hide();
-  if (S.chapter >= 2 && S.wave % 5 === 0) { spawnEnemy("boss"); banner(`🦹 Хвиля ${S.wave}: БОС — ${ENEMIES.boss.n}!`, "#ea80fc"); }
+  if (S.script.cata) banner("☣️ ХІМІЧНА КАТАСТРОФА", "#9ccc65");
+  else if (S.script.gate) banner("🏭 Ворота Robotics Industrials", "#80d8ff");
+  else if (S.chapter >= 2 && S.wave % 5 === 0) { spawnEnemy("boss"); banner(`🦹 Хвиля ${S.wave}: БОС — ${ENEMIES.boss.n}!`, "#ea80fc"); }
   else banner(S.boss ? `☃️ Хвиля ${S.wave}: БОС — Злий Сніговик!` : `🌊 Хвиля ${S.wave}`, S.boss ? "#ff8a80" : "#fff");
-  if (S.wave >= 3 && !S.boss && S.wave % 5 && Math.random() < .25) { const a = pickOne(Object.keys(ANOMALIES)); startAnom(a, S.waveLen); banner(`🌀 Хаос-хвиля: ${ANOMALIES[a].n}`, "#ea80fc"); }
+  if (S.chapter >= 2 && S.wave === 13) { startAnom(pickOne(CHEM_ANOM)); banner("☣️ Рівень хімічної небезпеки зростає!", "#9ccc65"); }
+  else if (S.wave >= 3 && !S.boss && S.wave % 5 && !S.script.cata && !S.script.gate && Math.random() < .25) { const a = anomPool(); startAnom(a, S.waveLen); banner(`🌀 Хаос-хвиля: ${ANOMALIES[a].n}`, "#ea80fc"); }
   renderSkills();
 }
 function endWave() {
@@ -136,6 +144,7 @@ function endWave() {
   H.hp = Math.min(D.maxHp, H.hp + D.maxHp * .3); H.mana = D.maxMana;
   for (const k in H.cd) H.cd[k] = 0; H.vortexT = H.shieldT = H.slowT = H.x2T = 0; H.shield = 0; S.buffs = {}; derive();
   if (!S.story.base1 && S.wave >= 7 && S.stats.bosses >= 1) { S.lastBonus = gb; enterBase(); return; }
+  if (S.chapter === 2 && S.wave >= 15 && !S.story.ri) { S.lastBonus = gb; S.script = {}; enterRI(); return; }
   saveGame("shop");
   S.phase = "shop"; S.shopT = SHOP_T; S.rerolls = 0; S.tab = H.sp > 0 ? "skills" : H.stp > 0 ? "stats" : "shop";
   if (S.offers.length < 2 || S.offers.every(o => o.sold)) S.offers = [genArtifact(D.luck, S.wave), genArtifact(D.luck, S.wave)];
@@ -165,25 +174,36 @@ function addBuff(k) {
   if (k === "reset") { for (const c in H.cd) H.cd[c] = 0; H.mana = Math.min(D.maxMana, H.mana + 50); banner("🔮 Навички оновлено, +50 мани", "#ea80fc"); return; }
   const had = S.buffs[k]; S.buffs[k] = B.d; derive(); if (!had) banner(`${B.e} ${B.n} (${B.d} с)`, "#7CFC9A");
 }
+const chemTime = () => S.chapter >= 2 && S.wave >= 13;
+function anomPool() { return pickOne(chemTime() && Math.random() < .7 ? CHEM_ANOM : BASIC_ANOM); }
+function damageAnom(n, px) {
+  const d = Math.max(1, Math.round(n * (1 + S.wave * .03) * (S.story.suit ? .05 : 1) * (S.script && S.script.cata && !S.story.suit ? 1.6 : 1)));
+  H.hp -= d; float((S.story.suit ? "🦾 " : "☣️ ") + "−" + d, px ?? H.x, basketY() - 40, S.story.suit ? "#80d8ff" : "#9ccc65", 16);
+  if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp);
+  if (H.hp <= 0) gameOver();
+}
 function startAnom(k, dur) {
   endAnom(); S.anom = k; S.anomT = dur || ANOMALIES[k].d; S.stats.anoms++;
   if (k === "wind") S.wind = (Math.random() < .5 ? -1 : 1) * (90 + S.wave * 6);
   if (k === "hole") S.hole = { x: 60 + Math.random() * (OG.W() - 120), y: OG.H() * .42, a: 0 };
+  if (k === "gas") S.gas = { x: Math.random() < .5 ? -60 : OG.W() + 60, vx: 0, w: 170 + S.wave * 3, tick: 0 };
+  if (k === "pest") for (const o of S.items) if (o.good && !o.done && !o.buff) Object.assign(o, { kind: "pfruit", ...ITEMS.pfruit, good: 0 });
   banner(`🌀 Аномалія: ${ANOMALIES[k].e} ${ANOMALIES[k].n}`, "#ea80fc"); OG.vibe(40);
 }
-function endAnom() { S.anom = null; S.anomT = 0; S.wind = 0; S.hole = null; }
+function endAnom() { S.anom = null; S.anomT = 0; S.wind = 0; S.hole = null; S.gas = null; }
 
 // ---------- catching / damage ----------
 function damage(base, px) {
   if (H.shield > 0) { H.shield--; S.gold += 3; float("🛡 +3💰", px, basketY() - 30, "#80d8ff"); burst(px, basketY(), "#80d8ff", 12); return; }
   if (Math.random() < D.defuse) { S.gold += 5; float("🧤 знешкоджено +5💰", px, basketY() - 30, "#ffd84a", 18); return; }
   const dmg = Math.round(base * (1 + S.wave * .04) * (1 - D.armorRed));
-  H.hp -= dmg; S.combo = 0; S.shake = 12; OG.vibe(140); float("−" + dmg + " HP", px, basketY() - 30, "#ff5a3c", 24); burst(px, basketY(), "#ff5a3c", 16);
+  H.hp -= dmg; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); S.combo = 0; S.shake = 12; OG.vibe(140); float("−" + dmg + " HP", px, basketY() - 30, "#ff5a3c", 24); burst(px, basketY(), "#ff5a3c", 16);
   if (H.hp <= 0) gameOver();
 }
 const comboMul = () => Math.min(3, 1 + Math.floor(S.combo / 8) * .25);
 function caught(o) {
   o.done = true; const by = basketY();
+  if (o.anomDmg) { damageAnom(o.anomDmg, o.x); burst(o.x, by, "#9ccc65", 10); return; }
   if (o.bad) { S.stats.dyn++; damage(o.dmg, o.x); return; }
   if (o.anom) { gainXP(5 + S.wave); S.gold += 2; float("🌀 стабілізовано", o.x, by - 30, "#ea80fc", 18); return; }
   if (o.heal) { H.hp = Math.min(D.maxHp, H.hp + o.heal); float("+" + o.heal + " HP", o.x, by - 30, "#7CFC9A"); if (o.hb) addBuff(o.hb); return; }
@@ -242,7 +262,45 @@ function fire(w) {
   S.bul.push({ x: H.x, y: by - 34, vx: 0, w }); H.wcd[w] = WEAPONS[w].rate;
 }
 function stepCh2(dt) {
-  const W = OG.W(), by = basketY();
+  const W = OG.W(), by = basketY(), sc = S.script || {};
+  // scripted: chemical catastrophe (wave 14) -> Robot Xyu + RI-95 suit -> strike group
+  if (sc.cata && !S.story.suit) {
+    if (!S.anom) startAnom(pickOne(CHEM_ANOM), 5);
+    if (!sc.met && (S.waveT > 12 || H.hp < D.maxHp * .3)) {
+      sc.met = true;
+      fieldDialog(STORY.xyu, () => {
+        S.story.suit = true; sc.noDie = false; endAnom(); S.items = S.items.filter(o => o.kind !== "acid"); H.hp = Math.max(H.hp, D.maxHp * .5);
+        banner("🦾 Костюм RI-95: −95% шкоди від аномалій", "#80d8ff"); banner("⚠️ ШТУРМОВА ГРУПА POISON!", "#ff8a80");
+        for (let i = 0; i < 5; i++) spawnEnemy(i % 2 ? "cult" : "sci", { y: -40 - i * 30 });
+        for (let i = 0; i < 4; i++) spawnEnemy("mini", { y: -30 - i * 50 });
+      });
+    }
+  }
+  // scripted: battle at the RI gates (wave 15) with DEFENCE support
+  if (sc.gate) {
+    if (!sc.intro && S.waveT > .6) {
+      sc.intro = true;
+      fieldDialog(STORY.w15, () => {
+        S.defence = true; S.defT = 2; spawnEnemy("boss");
+        for (let i = 0; i < 6; i++) spawnEnemy(i % 2 ? "cult" : "sci", { y: -40 - i * 25 });
+        banner("🚁 DEFENCE: вогнева підтримка!", "#ffd54f");
+      });
+    }
+    if (S.defence && (S.defT -= dt) <= 0 && S.en.length) {
+      S.defT = 3.2; const t = pickOne(S.en);
+      (S.strikes = S.strikes || []).push({ x: t.x, y: t.y, t: .4 }); hurtEnemy(t, t.boss ? 40 : 70, "#ffd54f"); burst(t.x, t.y, "#ffd54f", 18);
+    }
+  }
+  for (const k of (S.strikes || [])) k.t -= dt;
+  if (S.strikes) S.strikes = S.strikes.filter(k => k.t > 0);
+  // chemical anomalies
+  const cata = sc.cata && !S.story.suit;
+  if (cata && !S.gas) S.gas = { x: Math.random() < .5 ? -60 : OG.W() + 60, vx: 0, w: 210, tick: 0 };
+  if (S.anom === "acid" || cata) { S.acidT = (S.acidT || 0) - dt; if (S.acidT <= 0) { S.acidT = cata ? .1 : .14; spawn("acid", { vy: 260 + S.wave * 6 }); } }
+  if (S.gas) {
+    const g = S.gas; g.vx += Math.sign(H.x - g.x) * 40 * dt; g.vx = clamp(g.vx, -70, 70); g.x += g.vx * dt;
+    if (Math.abs(g.x - H.x) < g.w / 2 && (g.tick -= dt) <= 0) { g.tick = .5; damageAnom(7, H.x); }
+  }
   // weapons
   for (const w of ["ice", "fire"]) { H.wcd[w] = Math.max(0, H.wcd[w] - dt); if (H.firing[w] && H.wcd[w] <= 0) fire(w); }
   if (H.overheat > 0) { H.overheat -= dt; if (H.overheat <= 0) H.heat = 40; } else H.heat = Math.max(0, H.heat - 30 * dt);
@@ -302,13 +360,17 @@ function stepCh2(dt) {
     p.t -= dt;
     if (Math.abs(p.x - H.x) < p.w / 2 + D.width * .3) {
       p.tick = (p.tick || 0) - dt;
-      if (p.tick <= 0) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) gameOver(); }
+      if (p.tick <= 0) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) gameOver(); }
     }
   }
   S.pud = S.pud.filter(p => p.t > 0);
 }
 function drawCh2() {
   const Hh = OG.H();
+  if (S.gas) { const g = S.gas, gr = x.createRadialGradient(g.x, Hh - 120, 10, g.x, Hh - 120, g.w * .6);
+    gr.addColorStop(0, "rgba(156,204,101,.55)"); gr.addColorStop(1, "rgba(156,204,101,0)"); x.fillStyle = gr; x.fillRect(g.x - g.w, Hh - 260, g.w * 2, 240);
+    x.font = "28px serif"; x.fillText("☁️", g.x - 30, Hh - 170); x.fillText("☠️", g.x + 20, Hh - 150); }
+  for (const k of (S.strikes || [])) { x.strokeStyle = `rgba(255,213,79,${k.t * 2})`; x.lineWidth = 3; x.beginPath(); x.moveTo(OG.W() + 10, 40); x.lineTo(k.x, k.y); x.stroke(); x.font = "30px serif"; x.fillText("💥", k.x, k.y); }
   for (const p of S.pud) {
     x.globalAlpha = Math.min(1, p.t) * .7; x.fillStyle = "#7cb342"; x.beginPath(); x.ellipse(p.x, Hh - 72, p.w / 2, 9, 0, 0, 7); x.fill();
     x.fillStyle = "#c5e1a5"; x.beginPath(); x.arc(p.x - 15 + Math.sin(p.t * 6) * 8, Hh - 76, 3, 0, 7); x.fill();
@@ -343,6 +405,7 @@ function step(dt) {
   S.txt = S.txt.filter(t => t.a < 1);
   for (const m of S.msg) m.a += dt;
   S.msg = S.msg.filter(m => m.a < 2.6);
+  if (S.phase === "ribase") { stepRI(dt); return; }
   if (S.phase === "shop") { S.shopT -= dt; $("sh-t").textContent = Math.max(0, Math.ceil(S.shopT)); if (S.shopT <= 0) startWave(); return; }
   if (S.phase !== "wave" || S.paused) return;
 
@@ -398,7 +461,7 @@ function step(dt) {
     if (o.y > by - reach - 6 && o.y < by + reach && Math.abs(o.x - H.x) < half + 8 * giant) { caught(o); continue; }
     if (o.y > Hh - 70) {
       o.done = true;
-      if (o.anom) startAnom(pickOne(Object.keys(ANOMALIES)));
+      if (o.anom) startAnom(anomPool());
       else if (o.puddle) { S.pud.push({ x: o.x, w: 70, t: 3 }); burst(o.x, Hh - 70, "#9ccc65", 10); }
       else if (o.kind === "bomb") { burst(o.x, Hh - 70, "#ff7043", 18); if (Math.abs(o.x - H.x) < 95) damage(o.dmg * .5, H.x); }
       else if (o.kind === "man") S.combo = 0;
@@ -470,7 +533,7 @@ function draw() {
 let hudT = 0;
 function hud() {
   $("h-score").textContent = `🍊 ${S.score}`; $("h-gold").textContent = `💰 ${Math.floor(S.gold)}`;
-  $("h-wave").textContent = S.phase === "wave" ? `Хвиля ${S.wave} · ${Math.max(0, Math.ceil(S.waveLen - S.waveT))} с` : S.phase === "shop" ? `Перерва` : S.phase === "base" ? "📍 База Д.Білла" : "";
+  $("h-wave").textContent = S.phase === "wave" ? `Хвиля ${S.wave} · ${Math.max(0, Math.ceil(S.waveLen - S.waveT))} с` : S.phase === "shop" ? `Перерва` : S.phase === "base" ? "📍 База Д.Білла" : S.phase === "ribase" ? "📍 База RI" : "";
   $("b-hp").style.width = (100 * H.hp / D.maxHp) + "%"; $("t-hp").textContent = `${Math.ceil(H.hp)} / ${D.maxHp}`;
   $("b-mp").style.width = (100 * H.mana / D.maxMana) + "%"; $("t-mp").textContent = `${Math.floor(H.mana)} / ${D.maxMana}`;
   $("h-lvl").textContent = H.lvl; $("b-xp").style.width = (H.lvl >= MAX_LVL ? 100 : 100 * H.xp / xpNeed(H.lvl)) + "%";
@@ -513,6 +576,7 @@ function renderSkills() {
 }
 
 // ---------- shop ----------
+const shopList = () => S.story.ri ? ARTIFACTS_RI.concat(ARTIFACTS) : ARTIFACTS;
 function statVal(k) {
   return { spd: Math.round(D.spd) + " px/с", width: Math.round(D.width) + " px", magnet: Math.round(D.magnet) + " px", armor: Math.round(D.armorRed * 100) + "% захисту",
            luck: Math.round(D.luck), vit: D.maxHp + " HP" }[k];
@@ -532,7 +596,8 @@ function renderShop() {
       <h4>🎲 Випадкові артефакти <button class="mini" data-reroll="1">🔄 ${15 + S.rerolls * 10} 💰</button></h4>`;
     S.offers.forEach((a, i) => { body += a.sold ? `<div class="art sold">Продано ✅</div>` : artCard(a, `<button class="buy" data-ro="${i}" ${S.gold < a.price || H.inv.length >= INV ? "disabled" : ""}>${a.price} 💰</button>`); });
     body += `<h4>🏪 Артефакти</h4>`;
-    ARTIFACTS.forEach((a, i) => { body += artCard(a, `<button class="buy" data-fa="${i}" ${S.gold < a.price || H.inv.length >= INV ? "disabled" : ""}>${a.price} 💰</button>`); });
+    if (S.story.ri) body += `<h4>🦾 Технології RI та DEFENCE</h4>`;
+    shopList().forEach((a, i) => { if (S.story.ri && i === ARTIFACTS.length) body += `<h4>🏪 Класика</h4>`; body += artCard(a, `<button class="buy" data-fa="${i}" ${S.gold < a.price || H.inv.length >= INV ? "disabled" : ""}>${a.price} 💰</button>`); });
   } else if (S.tab === "stats") {
     body += `<div class="hint2">Очки характеристик: <b>${H.stp}</b> (+2 за рівень)</div>`;
     for (const s of STATS) body += `<div class="row"><span class="ri">${s.icon}</span><span class="rd"><b>${s.name}</b> <i>${H.pts[s.k]}</i><small>${s.per} · зараз: ${statVal(s.k)}</small></span>
@@ -548,8 +613,8 @@ function renderShop() {
         <button class="plus" data-sk="${s.k}" ${canLearn(s.k) ? "" : "disabled"}>+</button></div>`;
     }
   }
-  const base = S.phase === "base";
-  $("shop").innerHTML = `<div class="sp"><div class="sh-h">${base ? `<div><b>🛠 Майстерня Д.Білла</b><small>Тут час не тисне — готуйся спокійно</small></div>`
+  const base = S.phase === "base" || S.phase === "ribase";
+  $("shop").innerHTML = `<div class="sp"><div class="sh-h">${base ? `<div><b>${S.phase === "ribase" ? "🏪 Крамниця бази Robotics Industrials" : "🛠 Майстерня Д.Білла"}</b><small>Тут час не тисне — готуйся спокійно</small></div>`
     : `<div><b>✅ Хвиля ${S.wave} пройдена</b><small>+${S.lastBonus} 💰 бонус · HP +30% · мана повна</small></div>
     <div class="sh-t">⏱ <span id="sh-t">${Math.ceil(S.shopT)}</span></div>`}</div>
     <div class="sh-s">💰 <b>${Math.floor(S.gold)}</b> · ❤️ ${Math.ceil(H.hp)}/${D.maxHp} · 🎚 рівень ${H.lvl}</div>
@@ -561,11 +626,11 @@ $("shop").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.tab) { S.tab = d.tab; S.sellArm = null; }
   else if (d.go) { startWave(); return; }
-  else if (d.back) { $("shop").style.display = "none"; renderHub(); hud(); return; }
+  else if (d.back) { $("shop").style.display = "none"; if (S.phase === "ribase") riHud(); else renderHub(); hud(); return; }
   else if (d.st && H.stp > 0) { H.pts[d.st]++; H.stp--; const hp = D.maxHp; derive(); if (d.st === "vit") H.hp += D.maxHp - hp; }
   else if (d.sk) learn(d.sk);
   else if (d.fa != null || d.ro != null) {
-    const a = d.fa != null ? ARTIFACTS[+d.fa] : S.offers[+d.ro];
+    const a = d.fa != null ? shopList()[+d.fa] : S.offers[+d.ro];
     if (S.gold >= a.price && H.inv.length < INV && !a.sold) {
       S.gold -= a.price; H.inv.push({ ...a }); if (d.ro != null) a.sold = true;
       const hp = D.maxHp; derive(); if (a.mods.hp > 0) H.hp += D.maxHp - hp; OG.vibe(15);
@@ -591,11 +656,12 @@ function saveGame(where) {
   } catch (e) {}
 }
 function loadSave() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY)); return v && v.v === 1 ? v : null; } catch (e) { return null; } }
-function saveLabel(sv) { return `розділ ${sv.S.chapter} · хвиля ${sv.S.wave} · рівень ${sv.H.lvl}${sv.where === "base" ? " · база Д.Білла" : ""}`; }
+function saveLabel(sv) { return `розділ ${sv.S.chapter} · хвиля ${sv.S.wave} · рівень ${sv.H.lvl}${sv.where === "base" ? " · база Д.Білла" : sv.where === "ribase" ? " · база Robotics Industrials" : ""}`; }
 function resume(sv) {
   newRun(); Object.assign(S, sv.S); Object.assign(H, sv.H); derive(); H.hp = Math.min(H.hp, D.maxHp);
   OG.hide(); renderSkills();
   if (sv.where === "base") resumeBase();
+  else if (sv.where === "ribase") resumeRI();
   else { S.phase = "shop"; S.shopT = SHOP_T; S.tab = H.sp > 0 && slots().some(q => q.k && canLearn(q.k)) ? "skills" : H.stp > 0 ? "stats" : "shop"; if (!S.offers.length) S.offers = [genArtifact(D.luck, S.wave), genArtifact(D.luck, S.wave)]; renderShop(); $("shop").style.display = "flex"; }
   banner("💾 Гру завантажено", "#7CFC9A"); hud();
 }
@@ -631,7 +697,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => { const wk = { a: "ice", "ф": "ice", s: "fire", "і": "fire", "ы": "fire" }[e.key.toLowerCase()]; if (wk) H.firing[wk] = false; });
 function togglePause() {
-  if (S.phase !== "wave") return;
+  if (S.phase !== "wave" || S.inDialog) return;
   S.paused = !S.paused;
   if (S.paused) {
     const o = OG.overlay(`<div class="card"><h2>⏸ Пауза</h2><p>Хвиля ${S.wave} · рівень ${H.lvl}</p><button id="res">▶️ Продовжити</button><button id="quit" class="alt">🏳️ Завершити гру</button></div>`);
@@ -644,6 +710,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && S &
 
 newRun(); renderSkills(); hud();
 $("scene").addEventListener("pointerdown", e => e.stopPropagation());
+$("field").addEventListener("pointerdown", e => e.stopPropagation());
+$("field").addEventListener("click", () => tapDialog());
+$("ri").addEventListener("pointerdown", e => {
+  e.stopPropagation();
+  if ($("ri").classList.contains("talk")) return;
+  if (e.target.closest(".riact")) { riAction(); return; }
+  RI.tx = clamp(RI.cam + e.clientX, 40, RI.w - 40);
+});
+$("ri").addEventListener("click", e => { if ($("ri").classList.contains("talk")) tapDialog(); });
 $("scene").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) hubAction(b.dataset.h); else tapDialog(); });
 OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Legends</h3>
 <p>Лови мандарини кошиком (веди пальцем), качай героя до <b>30 рівня</b> і виживай хвилями.</p>

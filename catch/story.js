@@ -2,13 +2,86 @@
 const SPEAKERS = {
   bill: { name: "Д.БІЛЛ", por: "👨‍🔧", col: "#ffb347" },
   hero: { name: "ТИ", por: "🤖", col: "#80d8ff" },
-  nar: { name: "", por: "", col: "#cfd8dc" }
+  nar: { name: "", por: "", col: "#cfd8dc" },
+  xyu: { name: "ROBOT XYU", por: "🦾", col: "#80d8ff" },
+  sgt: { name: "СЕРЖАНТ DEFENCE", por: "🪖", col: "#9ccc65" },
+  trader: { name: "ТРЕЙДЕР", por: "🧔", col: "#ffd54f" }
 };
 const CHAPTERS = [
   { n: 1, name: "Сніжна рівнина", sky: ["#081429", "#173564"] },
-  { n: 2, name: "Околиці Мандаринового королівства", sky: ["#1a0f2e", "#6b3a1f"] }
+  { n: 2, name: "Околиці Мандаринового королівства", sky: ["#1a0f2e", "#6b3a1f"] },
+  { n: 3, name: "Землі POISON", sky: ["#0d1f14", "#3d5a1e"] }
 ];
 const STORY = {
+  xyu: [
+    { s: "nar", t: "☣️ Хімічний шторм накриває все навколо. Повітря пече, датчики верещать…" },
+    { s: "xyu", t: "Гей, кошику! Тримайся! Я — Robot Xyu, Robotics Industrials. Д.Білл попереджав, що ти прийдеш." },
+    { s: "xyu", t: "Без захисту ти тут і хвилини не протягнеш. Хапай — роботичний костюм RI-95. Наша розробка." },
+    { choice: [
+      { t: "Дякую! Що він уміє?", next: [{ s: "hero", t: "Дякую! Що він уміє?" }, { s: "xyu", t: "Фільтрує отруту й гасить аномалії. 95% шкоди — повз тебе." }] },
+      { t: "Звідки ти взявся?", next: [{ s: "hero", t: "Звідки ти взявся?!" }, { s: "xyu", t: "З бази на сході. Ми давно стежимо за POISON. Пояснення потім!" }] }
+    ] },
+    { s: "nar", t: "🦾 Отримано: роботичний костюм RI-95 — блокує 95% шкоди від аномалій." },
+    { s: "xyu", t: "А тепер тримайся. POISON тебе помітили — іде штурмова група!" },
+    { s: "xyu", t: "Пробивайся на схід, до нашої бази. Прикриємо, як зможемо." }
+  ],
+  w15: [
+    { s: "nar", t: "Попереду — бетонні стіни бази Robotics Industrials. А з півночі суне колона бронетехніки з емблемою DEFENCE." },
+    { s: "xyu", t: "DEFENCE? Ха. Нарешті прийшли повертати борги." },
+    { s: "nar", t: "І саме зараз з-за пагорба вивалюється величезний озброєний загін POISON. Їх десятки." },
+    { s: "xyu", t: "Всі до воріт! DEFENCE прикриє вогнем — а ти тримай середину!" }
+  ],
+  ri: [
+    { s: "xyu", t: "Ми вистояли! Ласкаво просимо на базу Robotics Industrials." },
+    { s: "xyu", t: "Це тобі не ангар Д.Білла — тут ціле містечко. Ворогів нема, ходи, знайомся." },
+    { choice: [
+      { t: "Що тут робить DEFENCE?", next: [
+        { s: "hero", t: "А що тут робить DEFENCE?" },
+        { s: "xyu", t: "DEFENCE — воєнізована структура. За ними уряд, гроші й армія. Заводи, контракти, торгівля зброєю — і офіційна, і… не дуже." },
+        { s: "xyu", t: "Колись вони дуже поспішали й попросили в нас одну послугу. Тепер повертають борг — близько двох мільйонів місцевих." } ] },
+      { t: "Хто ви взагалі такі?", next: [
+        { s: "hero", t: "Хто ви взагалі такі?" },
+        { s: "xyu", t: "Robotics Industrials. Інженери, роботи, костюми. Друзі Д.Білла." },
+        { s: "xyu", t: "Ми теж шукаємо, звідки взялася катастрофа. І дещо вже знаємо…" } ] }
+    ] },
+    { s: "xyu", t: "Відпочинь у капсулі, загляни до трейдера. Сержант DEFENCE біля воріт — може, щось розповість. Хоча навряд." },
+    { s: "nar", t: "📍 Нова локація: база Robotics Industrials. Торкнись екрана, куди йти, і підходь до людей." }
+  ],
+  sgt1: [
+    { s: "sgt", t: "Стій. А, це ти — той, що проліз крізь хімічний шторм. Респект, боєць." },
+    { choice: [
+      { t: "Що DEFENCE тут робить?", next: [{ s: "hero", t: "Що DEFENCE тут робить?" }] },
+      { t: "Яка у вас місія?", next: [{ s: "hero", t: "Яка у вас місія?" }] }
+    ] },
+    { s: "sgt", t: "Охороняємо об'єкт. Допомагаємо Robotics закрити їхню справу." },
+    { s: "sgt", t: "Борг є борг. DEFENCE свої борги повертає. Завжди." },
+    { choice: [
+      { t: "А що за послуга була?", next: [{ s: "hero", t: "А що то за послуга була?" }, { s: "sgt", t: "…" }] },
+      { t: "Два мільйони — немало.", next: [{ s: "hero", t: "Два мільйони — немало." }, { s: "sgt", t: "Звідки ти… А. Xyu. Балакучий робот." }] }
+    ] },
+    { s: "sgt", t: "Слухай, я й так забагато сказав. Не тут і не зараз. Вільно." }
+  ],
+  sgt2: [{ s: "sgt", t: "Без коментарів, боєць. Тримай стрій." }],
+  trader: [
+    { s: "trader", t: "О, клієнт! Заходь, у мене є все — від батарейок до… ну, майже все." },
+    { choice: [
+      { t: "🛒 Показати товар", next: [], act: "shop" },
+      { t: "Як тут живеться?", next: [{ s: "hero", t: "Як тут живеться?" }, { s: "trader", t: "Стіни товсті, кава гаряча, роботи не крадуть. Жити можна." }] },
+      { t: "Що думаєш про DEFENCE?", next: [
+        { s: "hero", t: "А що ти думаєш про DEFENCE?" },
+        { s: "trader", t: "Не люблю я їх. Гроші, зброя, мовчанка…" },
+        { s: "trader", t: "А головне — вони як магніт для покидьків POISON. Відколи DEFENCE тут — штурм за штурмом." },
+        { s: "trader", t: "Але платять вчасно. Тож я тримаю язика за зубами. Майже." } ] },
+      { t: "Бувай", next: [] }
+    ] }
+  ],
+  xyuBase: [
+    { s: "xyu", t: "Готовий до наступної операції? Поки що треба зачистити Землі POISON навколо бази." },
+    { choice: [
+      { t: "⚔️ Вирушити на Землі POISON", next: [{ s: "xyu", t: "Костюм заряджений. Повертайся живим, кошику." }], act: "go" },
+      { t: "Ще ні", next: [{ s: "xyu", t: "Без поспіху. База нікуди не дінеться." }] }
+    ] }
+  ],
   base1: [
     { s: "nar", t: "Хвилі стихли. Крізь снігову завісу видно вогник — старий ангар на околиці Мандаринового королівства." },
     { s: "bill", t: "Ого! Живий кошик! Заходь швидше, поки згори знову не посипалось." },
@@ -67,9 +140,10 @@ const STORY = {
 };
 
 // ---------- dialogue engine ----------
-const SC = { queue: [], typing: null, full: "", done: null, act: null };
-function sceneEl() { return document.getElementById("scene"); }
-function playDialog(nodes, done) {
+const SC = { queue: [], typing: null, full: "", done: null, act: null, root: null };
+function sceneEl() { return SC.root || document.getElementById("scene"); }
+function playDialog(nodes, done, root) {
+  SC.root = root || document.getElementById("scene");
   SC.queue = nodes.slice(); SC.done = done; SC.act = null;
   sceneEl().classList.add("talk"); nextLine();
 }
@@ -90,7 +164,9 @@ function nextLine() {
   const sp = SPEAKERS[n.s];
   dl.querySelector(".who").textContent = sp.name; dl.querySelector(".who").style.color = sp.col;
   dl.classList.toggle("nar", n.s === "nar");
-  sceneEl().querySelector(".npc").classList.toggle("dim", n.s !== "bill");
+  const npc = sceneEl().querySelector(".npc");
+  if (n.s !== "hero" && n.s !== "nar") { npc.querySelector(".por").textContent = sp.por; npc.querySelector(".nm").textContent = sp.name; }
+  npc.classList.toggle("dim", n.s === "hero" || n.s === "nar");
   sceneEl().querySelector(".me").classList.toggle("on", n.s === "hero");
   dl.querySelector(".nx").style.display = "block";
   const t = dl.querySelector(".txt"); SC.full = n.t; let i = 0; t.textContent = "";
@@ -110,7 +186,7 @@ function enterBase() {
   $("shop").style.display = "none";
   const el = sceneEl(); el.style.display = "flex"; el.classList.add("fadein");
   renderHub();
-  setTimeout(() => playDialog(STORY.base1, () => renderHub()), 600);
+  setTimeout(() => { if (S.phase === "base" && !sceneEl().classList.contains("talk")) playDialog(STORY.base1, () => renderHub()); }, 600);
 }
 function renderHub() {
   sceneEl().querySelector(".hub").innerHTML = `
@@ -149,3 +225,78 @@ function resumeBase() {
   const el = sceneEl(); el.style.display = "flex"; renderHub();
 }
 document.addEventListener("DOMContentLoaded", () => {});
+
+// ---------- field dialogues (inside a wave) ----------
+function fieldDialog(nodes, done) {
+  S.paused = true; S.inDialog = true; H.firing = { ice: false, fire: false };
+  const f = document.getElementById("field"); f.style.display = "block";
+  playDialog(nodes, act => { f.style.display = "none"; S.paused = false; S.inDialog = false; done && done(act); }, f);
+}
+
+// ---------- Robotics Industrials base: walkable hub ----------
+const RI = { w: 1800, hx: 160, tx: 160, cam: 0, near: null, talking: false };
+const RI_ST = [
+  { id: "rest", x: 160, icon: "🛌", label: "Капсула відновлення" },
+  { id: "work", x: 480, icon: "🛠️", label: "Майстерня" },
+  { id: "trader", x: 830, icon: "🧔", label: "Трейдер", stall: "🏪" },
+  { id: "sgt", x: 1200, icon: "🪖", label: "Сержант DEFENCE", stall: "🚛" },
+  { id: "xyu", x: 1560, icon: "🦾", label: "Robot Xyu", stall: "🚧" }
+];
+function riEl() { return document.getElementById("ri"); }
+function buildRI() {
+  const W = OG.W(); RI.w = Math.max(1800, W * 3);
+  const sc = RI.w / 1800;
+  RI_ST.forEach(st => st.wx = st.x * sc);
+  const deco = [["🏭", 60, 40, 70], ["📡", 330, 52, 46], ["🏗️", 640, 38, 64], ["🤖", 700, 18, 34], ["🚁", 1000, 66, 40], ["🪖", 1080, 14, 30], ["🛡️", 1330, 40, 40],
+                ["🏭", 1420, 44, 62], ["🤖", 1700, 18, 34], ["🔋", 260, 16, 30], ["💡", 900, 70, 26], ["🚛", 1260, 16, 46]];
+  riEl().querySelector(".riworld").style.width = RI.w + "px";
+  riEl().querySelector(".riworld").innerHTML = `<div class="riwall"></div><div class="rifloor"></div>` +
+    deco.map(([e, x, b, f]) => `<span class="rid" style="left:${x * sc}px;bottom:${b}%;font-size:${f}px">${e}</span>`).join("") +
+    RI_ST.map(st => `<div class="rist" style="left:${st.wx}px">${st.stall ? `<span class="stall">${st.stall}</span>` : ""}<span class="sti">${st.icon}</span><b>${st.label}</b></div>`).join("") +
+    `<div class="rihero">🤖<small>🦾</small></div>`;
+}
+function riHud() {
+  riEl().querySelector(".rihud").innerHTML = `<b>📍 База Robotics Industrials</b><small>Торкнись, куди йти · ❤️ ${Math.ceil(H.hp)}/${D.maxHp} · 💧 ${Math.floor(H.mana)}/${D.maxMana} · 💰 ${Math.floor(S.gold)} · 🎚 ${H.lvl}${H.sp + H.stp ? ` · ✨ ${H.sp + H.stp} очок` : ""}</small>`;
+}
+function stepRI(dt) {
+  if (riEl().classList.contains("talk")) return;
+  const W = OG.W(), d = RI.tx - RI.hx;
+  RI.hx += Math.sign(d) * Math.min(Math.abs(d), 300 * dt);
+  RI.cam = clamp(RI.hx - W / 2, 0, RI.w - W);
+  const wd = riEl().querySelector(".riworld"); wd.style.transform = `translateX(${-RI.cam}px)`;
+  const h = wd.querySelector(".rihero"); h.style.left = RI.hx + "px"; h.classList.toggle("walk", Math.abs(d) > 2); if (Math.abs(d) > 2) h.style.transform = `translateX(-50%) scaleX(${d < 0 ? -1 : 1})`;
+  const near = RI_ST.find(st => Math.abs(st.wx - RI.hx) < 70) || null;
+  if (near !== RI.near) {
+    RI.near = near; const b = riEl().querySelector(".riact");
+    b.style.display = near ? "block" : "none";
+    if (near) b.innerHTML = { rest: "🛌 Відпочити в капсулі", work: "🛠️ Майстерня: навички й атрибути", trader: "💬 Поговорити з трейдером", sgt: "💬 Поговорити з сержантом", xyu: "💬 Поговорити з Robot Xyu" }[near.id];
+  }
+}
+function riAction() {
+  const st = RI.near; if (!st || riEl().classList.contains("talk")) return;
+  const root = riEl();
+  if (st.id === "rest") {
+    root.classList.add("sleep"); root.querySelector(".zzz").textContent = "💤";
+    setTimeout(() => { H.hp = D.maxHp; H.mana = D.maxMana; root.querySelector(".zzz").textContent = "☀️ Капсула відновила ❤️ і 💧 повністю"; saveGame("ribase");
+      setTimeout(() => { root.classList.remove("sleep"); riHud(); }, 1500); }, 1300);
+  }
+  if (st.id === "work") { S.tab = H.sp > 0 ? "skills" : "stats"; renderShop(); $("shop").style.display = "flex"; }
+  if (st.id === "trader") playDialog(STORY.trader, act => { if (act === "shop") { S.tab = "shop"; S.offers = S.offers.filter(o => !o.sold).length ? S.offers : [genArtifact(D.luck, S.wave), genArtifact(D.luck, S.wave)]; renderShop(); $("shop").style.display = "flex"; } }, root);
+  if (st.id === "sgt") { const first = !S.story.sgt; S.story.sgt = true; playDialog(first ? STORY.sgt1 : STORY.sgt2, null, root); }
+  if (st.id === "xyu") playDialog(STORY.xyuBase, act => { if (act === "go") leaveRI(); }, root);
+}
+function enterRI() {
+  S.phase = "ribase"; S.story.ri = true; S.items = []; endAnom(); S.defence = false;
+  $("shop").style.display = "none";
+  const el = riEl(); el.style.display = "block"; RI.hx = RI.tx = 160; RI.near = null; buildRI(); riHud(); stepRI(0);
+  saveGame("ribase");
+  setTimeout(() => { if (S.phase === "ribase" && !el.classList.contains("talk")) playDialog(STORY.ri, () => riHud(), el); }, 500);
+}
+function resumeRI() {
+  S.phase = "ribase"; S.items = []; $("shop").style.display = "none";
+  const el = riEl(); el.style.display = "block"; RI.hx = RI.tx = 160; RI.near = null; buildRI(); riHud(); stepRI(0);
+}
+function leaveRI() {
+  riEl().style.display = "none"; S.chapter = 3; renderSkills(); startWave();
+  banner(`🗺 Розділ 3: ${CHAPTERS[2].name}`, "#9ccc65"); banner("🦾 Костюм RI-95 активний", "#80d8ff");
+}

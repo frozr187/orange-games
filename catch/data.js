@@ -154,3 +154,21 @@ const ENEMIES = {
   mini: { e: "☃️", n: "Отруєний сніговичок", hp: 16, spd: 0, fall: 42, xp: 8, gold: 3, pts: 6, mini: 1, dmg: 20 },
   boss: { e: "🦹", n: "Верховний алхімік POISON", hp: 260, spd: 60, throwT: 1.8, xp: 120, gold: 120, pts: 300, boss: 1, lane: [170, 170] }
 };
+
+// ---------- chemical anomalies, RI suit, chapter 3 ----------
+Object.assign(ANOMALIES, {
+  acid: { e: "🟢", n: "Кислотний дощ", d: 7, chem: 1 },
+  gas: { e: "☁️", n: "Газова хмара", d: 8, chem: 1 },
+  pest: { e: "🦠", n: "Пестицидна хвиля", d: 6, chem: 1 }
+});
+const BASIC_ANOM = ["wind", "invert", "fog", "storm", "hole", "giant"], CHEM_ANOM = ["acid", "gas", "pest"];
+Object.assign(ITEMS, {
+  acid: { e: "🟢", bad: 1, anomDmg: 8 },
+  pfruit: { e: "🦠", bad: 1, anomDmg: 10 }
+});
+const ARTIFACTS_RI = [
+  { id: "reactor", icon: "⚛️", name: "Реактор RI", price: 220, mods: { mana: 60, mregen: 2 }, desc: "+60 мани, +2 мана/с" },
+  { id: "servo", icon: "🦿", name: "Сервоприводи", price: 180, mods: { spd: .3 }, desc: "+30% швидкості" },
+  { id: "radar", icon: "📡", name: "Радар DEFENCE", price: 240, mods: { magnet: 80, luck: 10 }, desc: "+80 px магніту, +10 удачі" },
+  { id: "plate", icon: "🛡️", name: "Композитна броня", price: 260, mods: { armor: 5, hp: 30 }, desc: "+5 броні, +30 HP" }
+];

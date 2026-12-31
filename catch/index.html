@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Мандаринопад</title><link rel="stylesheet" href="../assets/style.css?v=202612310551">
+<title>Мандаринопад</title><link rel="stylesheet" href="../assets/style.css?v=202612310624">
 <style>
 #hud{position:fixed;top:0;left:0;right:0;padding:8px 10px 0;pointer-events:none;text-shadow:0 1px 4px #000c}
 .r1{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}.r1 #h-wave{flex:1;text-align:center;font-size:15px;opacity:.95}
@@ -61,6 +61,23 @@
 .sk.wp[data-w="fire"]{background:linear-gradient(160deg,#7a2e1f,#4d1a12)}.sk.wp[data-w="fire"].hold{border-color:#ff7043;box-shadow:0 0 14px #ff7043}
 .sk .heat{position:absolute;left:6px;right:6px;bottom:4px;height:4px;background:#0006;border-radius:2px;overflow:hidden}.sk .heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffca28,#ff3d00)}
 .sk.over{filter:saturate(.3) brightness(.7)}
+#field{position:fixed;inset:0;display:none;z-index:7;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55))}
+#field .npc,#ri .npc{position:absolute;right:6%;bottom:180px;text-align:center}#field .me,#ri .me{display:none}
+#field .dlg,#ri .dlg{display:none}#field.talk .dlg,#ri.talk .dlg{display:block}
+#ri{position:fixed;inset:0;display:none;z-index:6;overflow:hidden;background:linear-gradient(180deg,#1b2a3a 0%,#3a4a5a 45%,#2a2f33 100%)}
+#ri .npc{display:none}#ri.talk .npc{display:block;z-index:3}#ri.talk .riact{display:none!important}
+.riworld{position:absolute;left:0;top:0;bottom:0;will-change:transform}
+.riwall{position:absolute;left:0;right:0;bottom:30%;height:22%;background:repeating-linear-gradient(90deg,#4b5560 0 118px,#3d464f 118px 120px);border-top:4px solid #ffb300}
+.rifloor{position:absolute;left:0;right:0;bottom:0;height:30%;background:repeating-linear-gradient(90deg,#2f3439 0 80px,#2a2e33 80px 82px)}
+.rid{position:absolute;transform:translateX(-50%);filter:drop-shadow(0 6px 8px #0008)}
+.rist{position:absolute;bottom:29%;transform:translateX(-50%);text-align:center}.rist .sti{display:block;font-size:52px;filter:drop-shadow(0 6px 10px #000a)}
+.rist .stall{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);font-size:64px;opacity:.9;z-index:-1}
+.rist b{display:inline-block;margin-top:2px;background:#0009;padding:2px 8px;border-radius:8px;font-size:12px;white-space:nowrap}
+.rihero{position:absolute;bottom:10%;font-size:50px;transform:translateX(-50%);transition:none;filter:drop-shadow(0 6px 8px #000a)}.rihero small{position:absolute;right:-12px;top:-6px;font-size:22px}
+.rihero.walk{animation:wob .35s infinite alternate}@keyframes wob{to{margin-bottom:6px}}
+.rihud{position:absolute;left:12px;right:12px;top:10px;text-shadow:0 2px 6px #000}.rihud b{font-size:18px}.rihud small{display:block;font-size:12px;opacity:.85;margin-top:2px}
+.riact{position:absolute;left:12px;right:12px;bottom:18px;display:none;margin:0;z-index:2}
+#ri .zzz{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:22px;font-weight:700;background:#000d;z-index:4}#ri.sleep .zzz{display:flex}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud"><div class="r1"><span id="h-score">🍊 0</span><span id="h-gold">💰 0</span><span id="h-wave"></span><button id="h-pause">⏸</button></div>
@@ -72,10 +89,16 @@
 <span style="left:56%;bottom:33%;font-size:40px">🛠</span><span style="right:30%;top:30%;font-size:34px">📻</span><span style="left:4%;bottom:34%;font-size:46px">🛋</span>
 <span style="right:2%;bottom:34%;font-size:40px">🎄</span><span style="left:26%;top:32%;font-size:30px">🍉❓</span><span style="left:44%;top:26%;font-size:42px">🚪</span><span style="left:4%;top:44%;font-size:40px">🛏</span></div>
 <div class="npc"><div class="por">👨‍🔧</div><div class="nm">Д.БІЛЛ</div></div><div class="me">🤖</div><div class="hub"></div>
-<div class="dlg"><div class="who"></div><div class="txt"></div><div class="ch"></div><div class="nx">▼</div></div><div class="zzz"></div></div><div id="ov"></div>
+<div class="dlg"><div class="who"></div><div class="txt"></div><div class="ch"></div><div class="nx">▼</div></div><div class="zzz"></div></div>
+<div id="field"><div class="npc"><div class="por">🦾</div><div class="nm">ROBOT XYU</div></div><div class="me"></div>
+<div class="dlg"><div class="who"></div><div class="txt"></div><div class="ch"></div><div class="nx">▼</div></div></div>
+<div id="ri"><div class="riworld"></div><div class="rihud"></div><button class="riact"></button>
+<div class="npc"><div class="por">🦾</div><div class="nm">ROBOT XYU</div></div><div class="me"></div>
+<div class="dlg"><div class="who"></div><div class="txt"></div><div class="ch"></div><div class="nx">▼</div></div><div class="zzz"></div></div>
+<div id="ov"></div>
 <script src="https://telegram.org/js/games.js"></script>
-<script src="../assets/common.js?v=202612310551"></script>
-<script src="data.js?v=202612310551"></script>
-<script src="story.js?v=202612310551"></script>
-<script src="game.js?v=202612310551"></script>
+<script src="../assets/common.js?v=202612310624"></script>
+<script src="data.js?v=202612310624"></script>
+<script src="story.js?v=202612310624"></script>
+<script src="game.js?v=202612310624"></script>
 </body></html>
