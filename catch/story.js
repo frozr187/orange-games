@@ -253,7 +253,7 @@ function buildRI() {
   riEl().querySelector(".riworld").innerHTML = `<div class="riwall"></div><div class="rifloor"></div>` +
     deco.map(([e, x, b, f]) => `<span class="rid" style="left:${x * sc}px;bottom:${b}%;font-size:${f}px">${e}</span>`).join("") +
     RI_ST.map(st => `<div class="rist" style="left:${st.wx}px">${st.stall ? `<span class="stall">${st.stall}</span>` : ""}<span class="sti">${st.icon}</span><b>${st.label}</b></div>`).join("") +
-    `<div class="rihero">🤖<small>🦾</small></div>`;
+    `<div class="rihero">${HERO.icon}<small>🦾</small></div>`;
 }
 function riHud() {
   riEl().querySelector(".rihud").innerHTML = `<b>📍 База Robotics Industrials</b><small>Торкнись, куди йти · ❤️ ${Math.ceil(H.hp)}/${D.maxHp} · 💧 ${Math.floor(H.mana)}/${D.maxMana} · 💰 ${Math.floor(S.gold)} · 🎚 ${H.lvl}${H.sp + H.stp ? ` · ✨ ${H.sp + H.stp} очок` : ""}</small>`;

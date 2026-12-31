@@ -7,6 +7,13 @@ const xpNeed = l => Math.round(10 + 6 * l + .6 * l * l);
 let S = null, H = null, D = {}, last = 0;
 const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2, v: .02 + Math.random() * .05 }));
 
+// ---------- heroes ----------
+const HERO_KEY = "og_catch_hero";
+function setHero(id) { HERO = HEROES[id] || HEROES.orange; SKILLS = HERO.skills; SPEAKERS.hero.por = HERO.icon; document.querySelectorAll("#scene .me").forEach(e => e.textContent = HERO.icon); try { localStorage.setItem(HERO_KEY, HERO.id); } catch (e) {} }
+function savedHero() { try { return localStorage.getItem(HERO_KEY) || "orange"; } catch (e) { return "orange"; } }
+const bw = () => D.width * (H.wideT > 0 ? H.wideMul : 1);
+const inv = () => H.invT > 0;
+
 // ---------- state ----------
 function newRun() {
   S = { phase: "intro", wave: 0, waveT: 0, waveLen: 30, items: [], fx: [], txt: [], score: 0, gold: 0, spawnT: 0, combo: 0,
@@ -15,7 +22,8 @@ function newRun() {
   H = { x: OG.W() / 2, tx: OG.W() / 2, lvl: 1, xp: 0, sp: 1, stp: 0, pts: { spd: 0, width: 0, magnet: 0, armor: 0, luck: 0, vit: 0 },
         sk: { q: 0, w: 0, e: 0, r: 0 }, cd: { q: 0, w: 0, e: 0, r: 0 }, hp: 100, mana: 100, inv: [],
         shield: 0, shieldT: 0, vortexT: 0, vortexR: 0, slowT: 0, slowAmt: 0, x2T: 0, olivier: 0,
-        wcd: { ice: 0, fire: 0 }, heat: 0, overheat: 0, firing: { ice: false, fire: false } };
+        wcd: { ice: 0, fire: 0 }, heat: 0, overheat: 0, firing: { ice: false, fire: false },
+        hero: HERO.id, invT: 0, cloneT: 0, autoT: 0, wideT: 0, wideMul: 1, magT: 0, fortT: 0, fortDmg: 0 };
   derive(); H.hp = D.maxHp; H.mana = D.maxMana;
 }
 function mods() {
@@ -24,19 +32,19 @@ function mods() {
   return m;
 }
 function derive() {
-  const m = mods(), p = H.pts, b = S.buffs;
+  const m = mods(), p = H.pts, b = S.buffs, B = HERO.base;
   D = {
-    spd: 700 * Math.max(.4, 1 + .06 * p.spd + (m.spd || 0)) * (b.haste ? 1.5 : 1),
-    width: Math.min(OG.W() * .45, 96 * (1 + .04 * p.width + (m.width || 0)) * (b.wide ? 1.5 : 1)),
+    spd: B.spd * Math.max(.4, 1 + .06 * p.spd + (m.spd || 0)) * (b.haste ? 1.5 : 1),
+    width: Math.min(OG.W() * .45, B.width * (1 + .04 * p.width + (m.width || 0)) * (b.wide ? 1.5 : 1)),
     magnet: 12 * p.magnet + (m.magnet || 0),
-    armorRed: clamp((p.armor + (m.armor || 0)) * .05, -.3, .7),
-    luck: 3 * p.luck + (m.luck || 0),
-    maxHp: Math.round(Math.max(30, 100 + 10 * p.vit + (m.hp || 0))),
-    maxMana: Math.round(100 + (m.mana || 0)),
-    regen: (m.regen || 0) + (b.hreg ? 3 : 0),
-    mregen: Math.max(0, 2 + H.lvl * .1 + (m.mregen || 0)) + (b.mreg ? 4 : 0),
+    armorRed: clamp((p.armor + (m.armor || 0) + (B.armor || 0)) * .05, -.3, .7),
+    luck: 3 * p.luck + (m.luck || 0) + (B.luck || 0),
+    maxHp: Math.round(Math.max(30, B.hp + 10 * p.vit + (m.hp || 0))),
+    maxMana: Math.round(B.mana + (m.mana || 0)),
+    regen: (m.regen || 0) + (b.hreg ? 3 : 0) + (B.regen || 0),
+    mregen: Math.max(0, 2 + H.lvl * .1 + (m.mregen || 0)) + (b.mreg ? 4 : 0) + (B.mregen || 0), dodge: B.dodge || 0,
     cdr: clamp(m.cdr || 0, 0, .5), ultcdr: clamp(m.ultcdr || 0, 0, .5),
-    xpMul: 1 + (m.xp || 0), goldMul: 1 + (m.gold || 0),
+    xpMul: 1 + (m.xp || 0), goldMul: 1 + (m.gold || 0) + (B.gold || 0),
     sparkle: m.sparkle || 0, defuse: clamp(m.defuse || 0, 0, .8), olivier: m.olivier || 0, anomMul: 1 + (m.anom || 0)
   };
   H.hp = Math.min(H.hp, D.maxHp); H.mana = Math.min(H.mana, D.maxMana);
@@ -78,11 +86,35 @@ function cast(k) {
   if (H.cd[k] > 0) return;
   const cost = s.mana[l]; if (H.mana < cost) { banner("Не вистачає мани 💧", "#80d8ff"); return; }
   H.mana -= cost; H.cd[k] = s.cd[l] * (1 - D.cdr) * (s.ult ? 1 - D.ultcdr : 1);
-  const by = basketY();
-  if (k === "q") { H.vortexT = s.dur[l]; H.vortexR = s.rad[l]; burst(H.x, by, "#ffb347", 16); }
-  if (k === "w") { H.shield = s.blocks[l]; H.shieldT = s.dur[l]; burst(H.x, by, "#80d8ff", 16); }
-  if (k === "e") { H.slowT = s.dur[l]; H.slowAmt = s.amt[l]; banner("⏳ Час сповільнився", "#b3e5fc"); }
-  if (k === "r") {
+  const by = basketY(), T = s.type;
+  if (T === "vortex") { H.vortexT = s.dur[l]; H.vortexR = s.rad[l]; burst(H.x, by, "#ffb347", 16); }
+  if (T === "shield") { H.shield = s.blocks[l]; H.shieldT = s.dur[l]; burst(H.x, by, "#80d8ff", 16); }
+  if (T === "slow") { H.slowT = s.dur[l]; H.slowAmt = s.amt[l]; banner("⏳ Час сповільнився", "#b3e5fc"); }
+  if (T === "dash") {
+    const t = S.items.filter(o => !o.bad && !o.done && o.y < by).sort((a, b) => b.y - a.y)[0];
+    burst(H.x, by, "#bcaaa4", 12); if (t) { H.x = H.tx = clamp(t.x, D.width / 2, OG.W() - D.width / 2); }
+    H.invT = Math.max(H.invT, s.ifr[l]); burst(H.x, by, "#ffd84a", 14);
+  }
+  if (T === "clone") { H.cloneT = s.dur[l]; banner("👥 Клон-кошик!", "#d7ccc8"); }
+  if (T === "gold") { H.x2T = s.dur[l]; S.buffs.xp2 = Math.max(S.buffs.xp2 || 0, s.dur[l]); banner("🍀 Золото й досвід ×2", "#7CFC9A"); }
+  if (T === "stampede") { H.autoT = s.dur[l]; H.invT = Math.max(H.invT, s.dur[l]); banner("🦌 РІЗДВЯНА СТАМПІДА!", "#ffd84a"); OG.vibe(60); }
+  if (T === "freezeAll") { S.buffs.freeze = Math.max(S.buffs.freeze || 0, s.dur[l]); for (const e of S.en) e.fzT = Math.max(e.fzT, s.dur[l]); banner("🌬️ Все замерзло", "#b3e5fc"); }
+  if (T === "convert") {
+    let n = 0; for (const o of S.items) if ((o.bad || o.anomDmg) && !o.done) { Object.assign(o, { kind: "man", ...ITEMS.man, bad: 0, anomDmg: 0, puddle: 0 }); n++; S.gold += s.gold[l]; burst(o.x, o.y, "#ffb347", 8); }
+    banner(`✨ Перетворення: ${n} → 🍊`, "#ffb347");
+  }
+  if (T === "blizzardSlow") { H.slowT = s.dur[l]; H.slowAmt = s.amt[l]; H.magT = s.dur[l]; banner("🌨️ Хуртовина", "#b3e5fc"); }
+  if (T === "winter") {
+    S.buffs.freeze = Math.max(S.buffs.freeze || 0, s.dur[l]);
+    for (const o of S.items) if ((o.bad || o.anomDmg) && !o.done) { Object.assign(o, { kind: "star", ...ITEMS.star, bad: 0, anomDmg: 0, puddle: 0 }); burst(o.x, o.y, "#e1f5fe", 8); }
+    if (S.boss) hitBoss(s.dmg[l]);
+    for (const e of S.en) { e.fzT = Math.max(e.fzT, s.dur[l]); hurtEnemy(e, s.dmg[l], "#b3e5fc"); }
+    banner("❄️ ВІЧНА ЗИМА", "#e1f5fe"); OG.vibe(60);
+  }
+  if (T === "widen") { H.wideT = s.dur[l]; H.wideMul = s.mul[l]; banner("🎒 Великий мішок!", "#ffcc80"); }
+  if (T === "heal") { const h = Math.round(D.maxHp * s.pct[l]); H.hp = Math.min(D.maxHp, H.hp + h); S.buffs.hreg = Math.max(S.buffs.hreg || 0, 5); derive(); float("☕ +" + h + " HP", H.x, by - 40, "#7CFC9A"); }
+  if (T === "fortress") { H.fortT = s.dur[l]; H.fortDmg = s.dmg[l]; H.invT = Math.max(H.invT, s.dur[l]); banner("🏰 ФОРТЕЦЯ САНТИ", "#ffd84a"); OG.vibe(60); }
+  if (T === "firework") {
     let n = 0;
     for (const o of S.items) if (o.bad && !o.done) { o.done = true; n++; S.gold += 3; burst(o.x, o.y, "#ffd84a", 14); }
     if (S.boss) hitBoss(s.boss[l]);
@@ -177,6 +209,8 @@ function addBuff(k) {
 const chemTime = () => S.chapter >= 2 && S.wave >= 13;
 function anomPool() { return pickOne(chemTime() && Math.random() < .7 ? CHEM_ANOM : BASIC_ANOM); }
 function damageAnom(n, px) {
+  if (H.fortT > 0) { fortHit(px ?? H.x); return; }
+  if (inv()) return;
   const d = Math.max(1, Math.round(n * (1 + S.wave * .03) * (S.story.suit ? .05 : 1) * (S.script && S.script.cata && !S.story.suit ? 1.6 : 1)));
   H.hp -= d; float((S.story.suit ? "🦾 " : "☣️ ") + "−" + d, px ?? H.x, basketY() - 40, S.story.suit ? "#80d8ff" : "#9ccc65", 16);
   if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp);
@@ -193,7 +227,15 @@ function startAnom(k, dur) {
 function endAnom() { S.anom = null; S.anomT = 0; S.wind = 0; S.hole = null; S.gas = null; }
 
 // ---------- catching / damage ----------
+function fortHit(px) {
+  S.gold += 4; float("🏰 +4💰", px, basketY() - 30, "#ffd84a", 18); burst(px, basketY(), "#ffd84a", 10);
+  if (S.boss) hitBoss(Math.round(H.fortDmg / 5));
+  const t = S.en.slice().sort((a, b) => b.y - a.y)[0]; if (t) hurtEnemy(t, H.fortDmg, "#ffd84a");
+}
 function damage(base, px) {
+  if (H.fortT > 0) { fortHit(px); return; }
+  if (inv()) { float("✨ невразливий", px, basketY() - 30, "#ffd84a", 15); return; }
+  if (D.dodge && Math.random() < D.dodge) { float("💨 ухилився", px, basketY() - 30, "#d7ccc8", 16); return; }
   if (H.shield > 0) { H.shield--; S.gold += 3; float("🛡 +3💰", px, basketY() - 30, "#80d8ff"); burst(px, basketY(), "#80d8ff", 12); return; }
   if (Math.random() < D.defuse) { S.gold += 5; float("🧤 знешкоджено +5💰", px, basketY() - 30, "#ffd84a", 18); return; }
   const dmg = Math.round(base * (1 + S.wave * .04) * (1 - D.armorRed));
@@ -360,7 +402,7 @@ function stepCh2(dt) {
     p.t -= dt;
     if (Math.abs(p.x - H.x) < p.w / 2 + D.width * .3) {
       p.tick = (p.tick || 0) - dt;
-      if (p.tick <= 0) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) gameOver(); }
+      if (p.tick <= 0 && !inv()) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) gameOver(); }
     }
   }
   S.pud = S.pud.filter(p => p.t > 0);
@@ -415,6 +457,8 @@ function step(dt) {
   let changed = false;
   for (const k in S.buffs) { S.buffs[k] -= dt; if (S.buffs[k] <= 0) { delete S.buffs[k]; changed = true; } }
   if (changed) derive();
+  for (const k of ["invT", "cloneT", "autoT", "wideT", "magT", "fortT"]) H[k] = Math.max(0, H[k] - dt);
+  if (H.autoT > 0) { const t = S.items.filter(o => !o.bad && !o.anomDmg && !o.done).sort((a, b) => b.y - a.y)[0]; if (t) H.tx = t.x; }
   H.vortexT = Math.max(0, H.vortexT - dt); H.slowT = Math.max(0, H.slowT - dt); H.x2T = Math.max(0, H.x2T - dt);
   if ((H.shieldT -= dt) <= 0) H.shield = 0;
   if (S.anom && (S.anomT -= dt) <= 0) { banner(`✅ Аномалія ${ANOMALIES[S.anom].n} минула`, "#ccc"); endAnom(); }
@@ -422,7 +466,7 @@ function step(dt) {
 
   // hero movement
   const target = S.anom === "invert" ? W - H.tx : H.tx, dx = target - H.x;
-  H.x += Math.sign(dx) * Math.min(Math.abs(dx), D.spd * dt); H.x = clamp(H.x, D.width / 2, W - D.width / 2);
+  H.x += Math.sign(dx) * Math.min(Math.abs(dx), D.spd * (H.autoT > 0 ? 1.6 : 1) * dt); H.x = clamp(H.x, bw() / 2, W - bw() / 2);
 
   // spawning
   S.spawnT -= dt;
@@ -441,14 +485,14 @@ function step(dt) {
   }
   // items
   const freeze = S.buffs.freeze ? 0 : 1, slow = H.slowT > 0 ? 1 - H.slowAmt : 1, giant = S.anom === "giant" ? 1.8 : 1;
-  const half = D.width / 2;
+  const half = bw() / 2, mag = D.magnet + (H.magT > 0 ? 120 : 0), cx = W - H.x;
   for (const o of S.items) {
     if (o.done) continue;
     let vx = 0;
     const ddx = H.x - o.x, ddy = by - o.y, dist = Math.hypot(ddx, ddy);
     if (!o.bad) {
       if (H.vortexT > 0 && dist < H.vortexR) { vx += Math.sign(ddx) * Math.min(Math.abs(ddx) / dt, 520); o.y += 120 * dt; }
-      else if (D.magnet && dist < D.magnet + 40) vx += Math.sign(ddx) * Math.min(Math.abs(ddx) / dt, 170);
+      else if (mag && dist < mag + 40) vx += Math.sign(ddx) * Math.min(Math.abs(ddx) / dt, 170);
     }
     if (S.wind) vx += S.wind;
     if (S.hole) {
@@ -458,7 +502,7 @@ function step(dt) {
     }
     o.x = clamp(o.x + vx * dt, 14, W - 14); o.y += o.vy * dt * freeze * slow * (o.rain ? 1 : 1); o.rot += o.vr * dt;
     const reach = 18 * giant;
-    if (o.y > by - reach - 6 && o.y < by + reach && Math.abs(o.x - H.x) < half + 8 * giant) { caught(o); continue; }
+    if (o.y > by - reach - 6 && o.y < by + reach && (Math.abs(o.x - H.x) < half + 8 * giant || (H.cloneT > 0 && !o.bad && !o.anomDmg && Math.abs(o.x - cx) < half + 8 * giant))) { caught(o); continue; }
     if (o.y > Hh - 70) {
       o.done = true;
       if (o.anom) startAnom(anomPool());
@@ -507,14 +551,16 @@ function draw() {
   }
   // hero
   if (H) {
-    const bw = D.width;
+    const bw = D.width * (H.wideT > 0 ? H.wideMul : 1);
+    if (H.cloneT > 0) { const c = OG.W() - H.x; x.globalAlpha = .45; x.fillStyle = "#8b4a1c"; x.fillRect(c - bw / 2 + 6, by - 12, bw - 12, 36); x.font = "26px serif"; x.fillText(HERO.icon, c, by - 28); x.globalAlpha = 1; }
+    if (H.invT > 0 || H.fortT > 0) { x.strokeStyle = H.fortT > 0 ? "#ffd84acc" : "#fff8"; x.lineWidth = 3; x.beginPath(); x.arc(H.x, by - 10, bw / 2 + 24, Math.PI, 2 * Math.PI); x.stroke(); }
     if (H.vortexT > 0) { x.strokeStyle = "#ffb34766"; x.lineWidth = 2; x.setLineDash([6, 8]); x.beginPath(); x.arc(H.x, by, H.vortexR, Math.PI, 2 * Math.PI); x.stroke(); x.setLineDash([]); }
-    else if (D.magnet) { x.strokeStyle = "#80d8ff22"; x.beginPath(); x.arc(H.x, by, D.magnet + 40, Math.PI, 2 * Math.PI); x.stroke(); }
+    else if (D.magnet || H.magT > 0) { x.strokeStyle = H.magT > 0 ? "#80d8ff66" : "#80d8ff22"; x.beginPath(); x.arc(H.x, by, D.magnet + (H.magT > 0 ? 120 : 0) + 40, Math.PI, 2 * Math.PI); x.stroke(); }
     if (H.shield > 0) { x.strokeStyle = "#80d8ffcc"; x.lineWidth = 4; x.beginPath(); x.ellipse(H.x, by - 4, bw / 2 + 18, 44, 0, Math.PI, 2 * Math.PI); x.stroke(); x.font = "16px system-ui"; x.fillStyle = "#80d8ff"; x.fillText("🛡×" + H.shield, H.x, by - 58); }
     x.fillStyle = "#8b4a1c"; x.beginPath(); x.moveTo(H.x - bw / 2, by - 12); x.lineTo(H.x + bw / 2, by - 12); x.lineTo(H.x + bw / 2 - 12, by + 26); x.lineTo(H.x - bw / 2 + 12, by + 26); x.closePath(); x.fill();
     x.strokeStyle = "#c97a3a"; x.lineWidth = 3; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(H.x - bw / 2 + 6, by - 12 + i * 9); x.lineTo(H.x + bw / 2 - 6, by - 12 + i * 9); x.stroke(); }
-    x.fillStyle = S.buffs.wide ? "#ffd84a" : "#e53935"; x.fillRect(H.x - bw / 2 - 4, by - 18, bw + 8, 8);
-    x.font = "26px serif"; x.fillText("🤖", H.x, by - 28);
+    x.fillStyle = S.buffs.wide ? "#ffd84a" : HERO.col; x.fillRect(H.x - bw / 2 - 4, by - 18, bw + 8, 8);
+    x.font = "26px serif"; x.fillText(HERO.icon, H.x, by - 28);
     if (H.x2T > 0 || S.buffs.x2) { x.font = "bold 14px system-ui"; x.fillStyle = "#ffd84a"; x.fillText("×2", H.x + bw / 2 + 12, by - 20); }
   }
   for (const f of S.fx) { x.globalAlpha = 1 - f.a / .6; x.fillStyle = f.col; x.fillRect(f.x, f.y, 4, 4); }
@@ -651,7 +697,7 @@ const CP_KEY = "og_catch_cp_v1";
 function snapshot(where) {
   return { v: 1, t: Date.now(), where,
     S: { wave: S.wave, score: S.score, gold: S.gold, chapter: S.chapter, story: S.story, stats: S.stats, offers: S.offers, lastBonus: S.lastBonus || 0 },
-    H: { lvl: H.lvl, xp: H.xp, sp: H.sp, stp: H.stp, pts: H.pts, sk: H.sk, hp: H.hp, mana: H.mana, inv: H.inv } };
+    H: { hero: HERO.id, lvl: H.lvl, xp: H.xp, sp: H.sp, stp: H.stp, pts: H.pts, sk: H.sk, hp: H.hp, mana: H.mana, inv: H.inv } };
 }
 function saveGame(where) {
   try {
@@ -676,9 +722,9 @@ function bindCps(root) {
   root.querySelectorAll("[data-cp]").forEach(b => b.onclick = e => { e.stopPropagation(); const sv = loadCps()[b.dataset.cp]; if (sv) { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); resume(sv); } });
 }
 function loadSave() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY)); return v && v.v === 1 ? v : null; } catch (e) { return null; } }
-function saveLabel(sv) { return `розділ ${sv.S.chapter} · хвиля ${sv.S.wave} · рівень ${sv.H.lvl}${sv.where === "base" ? " · база Д.Білла" : sv.where === "ribase" ? " · база Robotics Industrials" : ""}`; }
+function saveLabel(sv) { return `${(HEROES[sv.H.hero] || HEROES.orange).icon} розділ ${sv.S.chapter} · хвиля ${sv.S.wave} · рівень ${sv.H.lvl}${sv.where === "base" ? " · база Д.Білла" : sv.where === "ribase" ? " · база Robotics Industrials" : ""}`; }
 function resume(sv) {
-  newRun(); Object.assign(S, sv.S); Object.assign(H, sv.H); derive(); H.hp = Math.min(H.hp, D.maxHp);
+  setHero(sv.H.hero || "orange"); newRun(); Object.assign(S, sv.S); Object.assign(H, sv.H); derive(); H.hp = Math.min(H.hp, D.maxHp);
   OG.hide(); renderSkills();
   if (sv.where === "base") resumeBase();
   else if (sv.where === "ribase") resumeRI();
@@ -694,7 +740,7 @@ function gameOver() {
   const sv = loadSave();
   const cont = sv ? `<button id="cont" class="alt">↩️ З останнього збереження<br><small style="font-weight:400">${saveLabel(sv)}</small></button>` : "";
   setTimeout(() => {
-    OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra + cont + cpButtons(4), () => { newRun(); renderSkills(); startWave(); });
+    OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra + cont + cpButtons(4), () => showStart());
     const c = document.getElementById("cont"); if (c) c.onclick = e => { e.stopPropagation(); resume(sv); };
     const ag = document.getElementById("again"); if (ag) { ag.textContent = "🆕 Нова гра з нуля"; ag.classList.add("ghost"); }
     bindCps($("ov"));
@@ -730,7 +776,7 @@ function togglePause() {
 $("h-pause").addEventListener("pointerdown", e => { e.stopPropagation(); togglePause(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && S && S.phase === "wave" && !S.paused) togglePause(); });
 
-newRun(); renderSkills(); hud();
+setHero(savedHero()); newRun(); renderSkills(); hud();
 $("scene").addEventListener("pointerdown", e => e.stopPropagation());
 $("field").addEventListener("pointerdown", e => e.stopPropagation());
 $("field").addEventListener("click", () => tapDialog());
@@ -742,15 +788,28 @@ $("ri").addEventListener("pointerdown", e => {
 });
 $("ri").addEventListener("click", e => { if ($("ri").classList.contains("talk")) tapDialog(); });
 $("scene").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) hubAction(b.dataset.h); else tapDialog(); });
-OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Legends</h3>
-<p>Лови мандарини кошиком (веди пальцем), качай героя до <b>30 рівня</b> і виживай хвилями.</p>
-<p class="l">🌀 <b>Q</b> вихор · 🛡 <b>W</b> щит · ⏳ <b>E</b> сповільнення · 🎆 <b>R</b> ульта (з 6 рівня)<br>
-🍊 досвід і 💰 · ⭐ більше · 🎁 сюрприз · 🔋 HP · 💎 мана · ✨ бафи<br>
-🧨💣 — шкода! · 🌀 спіймай аномалію, бо як впаде — буде хаос<br>
-Між хвилями 15 с: крамниця, артефакти, характеристики. Кожна 5-та хвиля — бос ☃️</p>
-${loadSave() ? `<button id="cont">▶️ Продовжити<br><small style="font-weight:400">${saveLabel(loadSave())}</small></button><button id="go" class="alt">🆕 Нова гра</button>` : `<button id="go">▶️ Почати</button>`}
-${cpButtons(6)}<div class="hint">💾 Гра зберігається після кожної хвилі · 📍 контрольна точка кожні 3 хвилі</div></div>`);
-bindCps($("ov"));
-$("ov").querySelector("#go").onclick = e => { e.stopPropagation(); startWave(); };
-if ($("ov").querySelector("#cont")) $("ov").querySelector("#cont").onclick = e => { e.stopPropagation(); resume(loadSave()); };
+function heroCard(h, on) {
+  const sk = h.skills.map(q => `${q.icon} <b>${q.key}</b> ${q.name}`).join(" · ");
+  return `<button class="hero ${on ? "on" : ""}" data-hero="${h.id}"><span class="hi">${h.icon}</span><span class="ht"><b>${h.name}</b> <i>${h.role}</i>
+    <small>❤️ ${h.base.hp} · 💧 ${h.base.mana} · 🏃 ${h.base.spd} · 🧺 ${h.base.width} · ${h.passive}</small><small class="hs">${sk}</small></span></button>`;
+}
+function showStart() {
+  let sel = savedHero(); setHero(sel); newRun(); renderSkills(); hud();
+  const sv = loadSave();
+  const o = OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Legends</h3>
+<p>Лови мандарини кошиком (веди пальцем), качай героя до <b>30 рівня</b> і виживай хвилями. Ульта <b>R</b> — з 6 рівня.</p>
+${sv ? `<button id="cont">▶️ Продовжити<br><small style="font-weight:400">${saveLabel(sv)}</small></button>` : ""}
+<div class="cph">🦸 Обери героя для нової гри</div><div class="heroes">${Object.values(HEROES).map(h => heroCard(h, h.id === sel)).join("")}</div>
+<button id="go" class="${sv ? "alt" : ""}">🆕 Нова гра: ${HERO.icon} ${HERO.name}</button>
+${cpButtons(6)}<div class="hint">💾 Гра зберігається після кожної хвилі · 📍 контрольна точка кожні 3 хвилі · сюжет однаковий для всіх героїв</div></div>`);
+  o.querySelectorAll("[data-hero]").forEach(b => b.onclick = e => {
+    e.stopPropagation(); sel = b.dataset.hero; setHero(sel);
+    o.querySelectorAll("[data-hero]").forEach(q => q.classList.toggle("on", q === b));
+    o.querySelector("#go").textContent = `🆕 Нова гра: ${HERO.icon} ${HERO.name}`;
+  });
+  bindCps(o);
+  o.querySelector("#go").onclick = e => { e.stopPropagation(); setHero(sel); newRun(); renderSkills(); startWave(); };
+  if (o.querySelector("#cont")) o.querySelector("#cont").onclick = e => { e.stopPropagation(); resume(loadSave()); };
+}
+showStart();
 requestAnimationFrame(loop);

@@ -1,15 +1,15 @@
 // Мандаринопад: game data — skills, stats, items, buffs, anomalies, artifacts and the random artifact generator.
-const SKILLS = [
-  { k: "q", key: "Q", icon: "🌀", name: "Мандариновий вихор", max: 4,
+let SKILLS = [
+  { k: "q", key: "Q", icon: "🌀", name: "Мандариновий вихор", max: 4, type: "vortex",
     cd: [0, 10, 9, 8, 7], mana: [0, 30, 30, 35, 35], rad: [0, 150, 190, 230, 270], dur: [0, 2, 2.5, 3, 3.5],
     desc: l => `Притягує все корисне в радіусі ${SKILLS[0].rad[l]} px на ${SKILLS[0].dur[l]} с` },
-  { k: "w", key: "W", icon: "🛡", name: "Щит Діда Мороза", max: 4,
+  { k: "w", key: "W", icon: "🛡", name: "Щит Діда Мороза", max: 4, type: "shield",
     cd: [0, 14, 13, 12, 11], mana: [0, 40, 40, 45, 45], blocks: [0, 1, 2, 3, 4], dur: [0, 5, 5.5, 6, 6.5],
     desc: l => `Блокує ${SKILLS[1].blocks[l]} вибух(и) протягом ${SKILLS[1].dur[l]} с. Заблокований динаміт = +3 💰` },
-  { k: "e", key: "E", icon: "⏳", name: "Зимова мить", max: 4,
+  { k: "e", key: "E", icon: "⏳", name: "Зимова мить", max: 4, type: "slow",
     cd: [0, 16, 15, 14, 13], mana: [0, 45, 45, 50, 50], amt: [0, .5, .55, .6, .65], dur: [0, 3, 3.5, 4, 4.5],
     desc: l => `Сповільнює все, що падає, на ${Math.round(SKILLS[2].amt[l] * 100)}% на ${SKILLS[2].dur[l]} с` },
-  { k: "r", key: "R", icon: "🎆", name: "Новорічний феєрверк", max: 3, ult: true,
+  { k: "r", key: "R", icon: "🎆", name: "Новорічний феєрверк", max: 3, ult: true, type: "firework",
     cd: [0, 60, 50, 40], mana: [0, 100, 110, 120], rain: [0, 12, 18, 26], x2: [0, 4, 6, 8], boss: [0, 15, 25, 40],
     desc: l => `Весь динаміт і отрута на екрані → золото, потім золотий дощ із ${SKILLS[3].rain[l]} мандаринів і очки ×2 на ${SKILLS[3].x2[l]} с. Боса б'є на ${SKILLS[3].boss[l]}; ворогів POISON заморожує на 3 с і б'є на ${SKILLS[3].boss[l] * 2}` }
 ];
@@ -172,3 +172,47 @@ const ARTIFACTS_RI = [
   { id: "radar", icon: "📡", name: "Радар DEFENCE", price: 240, mods: { magnet: 80, luck: 10 }, desc: "+80 px магніту, +10 удачі" },
   { id: "plate", icon: "🛡️", name: "Композитна броня", price: 260, mods: { armor: 5, hp: 30 }, desc: "+5 броні, +30 HP" }
 ];
+
+
+// ---------- heroes ----------
+const DEER_SK = [
+  { k: "q", key: "Q", icon: "💨", name: "Ривок", max: 4, type: "dash", cd: [0, 6, 5.5, 5, 4.5], mana: [0, 20, 20, 25, 25], ifr: [0, .4, .5, .6, .7],
+    desc: l => `Миттєво стрибає до найближчої здобичі. Невразливість ${DEER_SK[0].ifr[l]} с` },
+  { k: "w", key: "W", icon: "👥", name: "Копитний клон", max: 4, type: "clone", cd: [0, 16, 15, 14, 13], mana: [0, 40, 40, 45, 45], dur: [0, 3, 4, 5, 6],
+    desc: l => `Дзеркальний клон-кошик ловить разом з тобою ${DEER_SK[1].dur[l]} с` },
+  { k: "e", key: "E", icon: "🍀", name: "Удача оленя", max: 4, type: "gold", cd: [0, 18, 17, 16, 15], mana: [0, 40, 40, 45, 45], dur: [0, 4, 5, 6, 7],
+    desc: l => `Золото й досвід ×2 на ${DEER_SK[2].dur[l]} с` },
+  { k: "r", key: "R", icon: "🦌", name: "Різдвяна стампіда", max: 3, ult: true, type: "stampede", cd: [0, 70, 60, 50], mana: [0, 100, 110, 120], dur: [0, 5, 7, 9],
+    desc: l => `Автопілот: олень сам носиться за здобиччю на швидкості ×1.6, невразливий ${DEER_SK[3].dur[l]} с` }
+];
+const SNOW_SK = [
+  { k: "q", key: "Q", icon: "🌬️", name: "Крижаний подих", max: 4, type: "freezeAll", cd: [0, 12, 11, 10, 9], mana: [0, 35, 35, 40, 40], dur: [0, 1.5, 2, 2.5, 3],
+    desc: l => `Заморожує все, що падає, і ворогів на ${SNOW_SK[0].dur[l]} с` },
+  { k: "w", key: "W", icon: "✨", name: "Перетворення", max: 4, type: "convert", cd: [0, 18, 17, 15, 14], mana: [0, 50, 50, 55, 55], gold: [0, 1, 2, 3, 4],
+    desc: l => `Увесь динаміт і отрута на екрані → мандарини (+${SNOW_SK[1].gold[l]} 💰 за кожен)` },
+  { k: "e", key: "E", icon: "🌨️", name: "Хуртовина", max: 4, type: "blizzardSlow", cd: [0, 16, 15, 14, 13], mana: [0, 45, 45, 50, 50], amt: [0, .55, .6, .65, .7], dur: [0, 3, 3.5, 4, 4.5],
+    desc: l => `Сповільнення ${Math.round(SNOW_SK[2].amt[l] * 100)}% і супермагніт +120 px на ${SNOW_SK[2].dur[l]} с` },
+  { k: "r", key: "R", icon: "❄️", name: "Вічна зима", max: 3, ult: true, type: "winter", cd: [0, 65, 55, 45], mana: [0, 120, 130, 140], dur: [0, 4, 5, 6], dmg: [0, 30, 50, 80],
+    desc: l => `Заморожує все на ${SNOW_SK[3].dur[l]} с, небезпеки → ⭐, ворогам і босу ${SNOW_SK[3].dmg[l]} шкоди` }
+];
+const SANTA_SK = [
+  { k: "q", key: "Q", icon: "🎒", name: "Великий мішок", max: 4, type: "widen", cd: [0, 12, 11, 10, 9], mana: [0, 30, 30, 35, 35], mul: [0, 1.6, 1.8, 2, 2.2], dur: [0, 4, 4.5, 5, 5.5],
+    desc: l => `Кошик ×${SANTA_SK[0].mul[l]} ширше на ${SANTA_SK[0].dur[l]} с` },
+  { k: "w", key: "W", icon: "🍪", name: "Пряникова броня", max: 4, type: "shield", cd: [0, 16, 15, 14, 13], mana: [0, 40, 40, 45, 45], blocks: [0, 2, 3, 4, 5], dur: [0, 7, 7, 7.5, 8],
+    desc: l => `Блокує ${SANTA_SK[1].blocks[l]} вибух(и) протягом ${SANTA_SK[1].dur[l]} с` },
+  { k: "e", key: "E", icon: "☕", name: "Гаряче какао", max: 4, type: "heal", cd: [0, 20, 19, 17, 16], mana: [0, 45, 45, 50, 50], pct: [0, .15, .2, .25, .3],
+    desc: l => `Лікує ${Math.round(SANTA_SK[2].pct[l] * 100)}% HP і дає регенерацію` },
+  { k: "r", key: "R", icon: "🏰", name: "Фортеця Санти", max: 3, ult: true, type: "fortress", cd: [0, 70, 60, 50], mana: [0, 90, 100, 110], dur: [0, 5, 6, 7], dmg: [0, 25, 40, 60],
+    desc: l => `Невразливість ${SANTA_SK[3].dur[l]} с: кожна спіймана небезпека → +4 💰 і ${SANTA_SK[3].dmg[l]} шкоди ворогу/босу` }
+];
+const HEROES = {
+  orange: { id: "orange", icon: "🤖", name: "Orange-бот", role: "Збалансований", col: "#e53935", skills: SKILLS,
+            base: { hp: 100, spd: 700, width: 96, mana: 100, gold: .05 }, passive: "+5% золота" },
+  deer: { id: "deer", icon: "🦌", name: "Олень-спринтер", role: "Швидкість і спритність", col: "#6d4c41", skills: DEER_SK,
+          base: { hp: 80, spd: 950, width: 80, mana: 90, luck: 10, dodge: .1 }, passive: "10% шанс ухилитися від вибуху, +10 удачі" },
+  snow: { id: "snow", icon: "🧝‍♀️", name: "Снігова чарівниця", role: "Контроль і мана", col: "#4fc3f7", skills: SNOW_SK,
+          base: { hp: 85, spd: 680, width: 90, mana: 150, mregen: 1 }, passive: "+1 мана/с, 150 мани на старті" },
+  santa: { id: "santa", icon: "🎅", name: "Санта-броненосець", role: "Танк", col: "#c62828", skills: SANTA_SK,
+           base: { hp: 160, spd: 560, width: 120, mana: 80, armor: 3, regen: .5 }, passive: "+3 броні, +0.5 HP/с, широкий кошик" }
+};
+let HERO = HEROES.orange;
