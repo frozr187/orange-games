@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Мандаринопад</title><link rel="stylesheet" href="../assets/style.css?v=202612310531">
+<title>Мандаринопад</title><link rel="stylesheet" href="../assets/style.css?v=202612310551">
 <style>
 #hud{position:fixed;top:0;left:0;right:0;padding:8px 10px 0;pointer-events:none;text-shadow:0 1px 4px #000c}
 .r1{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}.r1 #h-wave{flex:1;text-align:center;font-size:15px;opacity:.95}
@@ -57,6 +57,10 @@
 .ch{display:flex;flex-direction:column;gap:6px;margin-top:6px}.ch button{margin:0;background:#2aabee;color:#fff;font-size:15px;text-align:left}
 .zzz{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:22px;font-weight:700;background:#000d}
 #scene.sleep .zzz{display:flex;animation:fin .6s}
+.sk.wp{background:linear-gradient(160deg,#1f5f7a,#123a4d)}.sk.wp.hold{border-color:#80d8ff;box-shadow:0 0 14px #80d8ff;transform:scale(.95)}
+.sk.wp[data-w="fire"]{background:linear-gradient(160deg,#7a2e1f,#4d1a12)}.sk.wp[data-w="fire"].hold{border-color:#ff7043;box-shadow:0 0 14px #ff7043}
+.sk .heat{position:absolute;left:6px;right:6px;bottom:4px;height:4px;background:#0006;border-radius:2px;overflow:hidden}.sk .heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffca28,#ff3d00)}
+.sk.over{filter:saturate(.3) brightness(.7)}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud"><div class="r1"><span id="h-score">🍊 0</span><span id="h-gold">💰 0</span><span id="h-wave"></span><button id="h-pause">⏸</button></div>
@@ -70,8 +74,8 @@
 <div class="npc"><div class="por">👨‍🔧</div><div class="nm">Д.БІЛЛ</div></div><div class="me">🤖</div><div class="hub"></div>
 <div class="dlg"><div class="who"></div><div class="txt"></div><div class="ch"></div><div class="nx">▼</div></div><div class="zzz"></div></div><div id="ov"></div>
 <script src="https://telegram.org/js/games.js"></script>
-<script src="../assets/common.js?v=202612310531"></script>
-<script src="data.js?v=202612310531"></script>
-<script src="story.js?v=202612310531"></script>
-<script src="game.js?v=202612310531"></script>
+<script src="../assets/common.js?v=202612310551"></script>
+<script src="data.js?v=202612310551"></script>
+<script src="story.js?v=202612310551"></script>
+<script src="game.js?v=202612310551"></script>
 </body></html>

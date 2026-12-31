@@ -11,10 +11,11 @@ const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.rando
 function newRun() {
   S = { phase: "intro", wave: 0, waveT: 0, waveLen: 30, items: [], fx: [], txt: [], score: 0, gold: 0, spawnT: 0, combo: 0,
         buffs: {}, anom: null, anomT: 0, boss: null, shopT: 0, offers: [], rerolls: 0, tab: "shop", paused: false,
-        stats: { caught: 0, dyn: 0, bosses: 0, anoms: 0 }, hole: null, wind: 0, sellArm: null, msg: [], chapter: 1, story: {} };
+        stats: { caught: 0, dyn: 0, bosses: 0, anoms: 0 }, hole: null, wind: 0, sellArm: null, msg: [], chapter: 1, story: {}, en: [], bul: [], pud: [], enT: 0 };
   H = { x: OG.W() / 2, tx: OG.W() / 2, lvl: 1, xp: 0, sp: 1, stp: 0, pts: { spd: 0, width: 0, magnet: 0, armor: 0, luck: 0, vit: 0 },
         sk: { q: 0, w: 0, e: 0, r: 0 }, cd: { q: 0, w: 0, e: 0, r: 0 }, hp: 100, mana: 100, inv: [],
-        shield: 0, shieldT: 0, vortexT: 0, vortexR: 0, slowT: 0, slowAmt: 0, x2T: 0, olivier: 0 };
+        shield: 0, shieldT: 0, vortexT: 0, vortexR: 0, slowT: 0, slowAmt: 0, x2T: 0, olivier: 0,
+        wcd: { ice: 0, fire: 0 }, heat: 0, overheat: 0, firing: { ice: false, fire: false } };
   derive(); H.hp = D.maxHp; H.mana = D.maxMana;
 }
 function mods() {
@@ -32,8 +33,8 @@ function derive() {
     luck: 3 * p.luck + (m.luck || 0),
     maxHp: Math.round(Math.max(30, 100 + 10 * p.vit + (m.hp || 0))),
     maxMana: Math.round(100 + (m.mana || 0)),
-    regen: m.regen || 0,
-    mregen: Math.max(0, 2 + H.lvl * .1 + (m.mregen || 0)),
+    regen: (m.regen || 0) + (b.hreg ? 3 : 0),
+    mregen: Math.max(0, 2 + H.lvl * .1 + (m.mregen || 0)) + (b.mreg ? 4 : 0),
     cdr: clamp(m.cdr || 0, 0, .5), ultcdr: clamp(m.ultcdr || 0, 0, .5),
     xpMul: 1 + (m.xp || 0), goldMul: 1 + (m.gold || 0),
     sparkle: m.sparkle || 0, defuse: clamp(m.defuse || 0, 0, .8), olivier: m.olivier || 0, anomMul: 1 + (m.anom || 0)
@@ -59,10 +60,11 @@ function gainXP(n) {
   }
   if (H.lvl >= MAX_LVL) H.xp = 0;
 }
+const sealed = k => S.chapter >= 2 && (k === "w" || k === "e");
 const skillsMaxed = () => SKILLS.every(s => H.sk[s.k] >= s.max);
 function canLearn(k) {
   const s = SKILLS.find(s => s.k === k), l = H.sk[k];
-  if (H.sp <= 0 || l >= s.max) return false;
+  if (H.sp <= 0 || l >= s.max || sealed(k)) return false;
   return s.ult ? H.lvl >= ULT_LVL[l] : H.lvl >= 2 * l + 1;
 }
 function learn(k) { if (!canLearn(k)) return; H.sk[k]++; H.sp--; banner(`✨ ${SKILLS.find(s => s.k === k).name} → рівень ${H.sk[k]}`, "#ffd84a"); renderSkills(); if (S.phase === "shop") renderShop(); }
@@ -71,6 +73,7 @@ function learn(k) { if (!canLearn(k)) return; H.sk[k]++; H.sp--; banner(`✨ ${S
 function cast(k) {
   if (S.phase !== "wave" || S.paused) return;
   const s = SKILLS.find(s => s.k === k), l = H.sk[k];
+  if (sealed(k)) { banner("🔒 Ця навичка поки запечатана", "#ff8a80"); return; }
   if (!l) { if (canLearn(k)) learn(k); else banner("Навичку ще не вивчено", "#ff8a80"); return; }
   if (H.cd[k] > 0) return;
   const cost = s.mana[l]; if (H.mana < cost) { banner("Не вистачає мани 💧", "#80d8ff"); return; }
@@ -83,6 +86,7 @@ function cast(k) {
     let n = 0;
     for (const o of S.items) if (o.bad && !o.done) { o.done = true; n++; S.gold += 3; burst(o.x, o.y, "#ffd84a", 14); }
     if (S.boss) hitBoss(s.boss[l]);
+    for (const e of S.en) { e.fzT = Math.max(e.fzT, 3); hurtEnemy(e, s.boss[l] * 2, "#ffd84a"); }
     for (let i = 0; i < s.rain[l]; i++) spawn("man", { x: 30 + Math.random() * (OG.W() - 60), y: -30 - Math.random() * 260, vy: 170, rain: true });
     H.x2T = s.x2[l]; banner(`🎆 ФЕЄРВЕРК! ${n ? n + " динаміт(ів) → 💰" : ""}`, "#ffd84a"); OG.vibe(60);
   }
@@ -92,11 +96,13 @@ function cast(k) {
 // ---------- spawning ----------
 function weights() {
   const w = S.wave, L = D.luck;
+  if (S.chapter >= 2) return [["man", 55], ["star", 6 + w * .3], ["apple", 6], ["peach", 5], ["gift", 3 + L * .05], ["crys", 1],
+    ["buff", 2 + L * .04], ["anom", (1.5 + (w - 8) * .2) * D.anomMul]];
   return [["man", 60], ["star", 5 + w * .4], ["gift", 3 + L * .05], ["heal", 2.2], ["crys", 2], ["buff", 2.5 + L * .04],
           ["anom", w >= 2 ? (2 + w * .25) * D.anomMul : 0], ["dyn", 12 + w * 2], ["bomb", w >= 4 ? 1 + w * .8 : 0]];
 }
 function pick() {
-  if (S.anom === "storm") return Math.random() < .85 ? "man" : "dyn";
+  if (S.anom === "storm") return Math.random() < .85 ? "man" : S.chapter >= 2 ? "flask" : "dyn";
   const ws = weights(); let r = Math.random() * ws.reduce((a, b) => a + b[1], 0);
   for (const [k, v] of ws) if ((r -= v) < 0) return k;
   return "man";
@@ -105,28 +111,32 @@ function spawn(kind, o = {}) {
   const T = ITEMS[kind], W = OG.W();
   const it = { kind, ...T, x: o.x ?? 26 + Math.random() * (W - 52), y: o.y ?? -36, vx: 0,
                vy: o.vy ?? (150 + S.wave * 14 + Math.random() * 70) * (T.bad ? 1.08 : 1), rot: Math.random() * 6, vr: (Math.random() - .5) * 4, rain: o.rain };
-  if (kind === "buff") { it.b = pickOne(Object.keys(BUFFS)); it.e = BUFFS[it.b].e; }
+  if (kind === "buff") { it.b = pickOne(RANDOM_BUFFS); it.e = BUFFS[it.b].e; }
   S.items.push(it); return it;
 }
 
 // ---------- waves ----------
 function startWave() {
-  S.wave++; S.phase = "wave"; S.waveT = 0; S.items = []; S.spawnT = .5; S.combo = 0;
+  S.wave++; S.phase = "wave"; S.waveT = 0; S.items = []; S.spawnT = .5; S.combo = 0; S.en = []; S.bul = []; S.pud = []; S.enT = 1.5;
   S.waveLen = S.wave % 5 === 0 ? 45 : 24 + Math.min(16, S.wave);
-  S.boss = S.wave % 5 === 0 ? { x: OG.W() / 2, dir: 1, hp: 25 + S.wave * 5, max: 25 + S.wave * 5, vol: 2 } : null;
+  S.boss = S.wave % 5 === 0 && S.chapter < 2 ? { x: OG.W() / 2, dir: 1, hp: 25 + S.wave * 5, max: 25 + S.wave * 5, vol: 2 } : null;
   $("shop").style.display = "none"; OG.hide();
-  banner(S.boss ? `☃️ Хвиля ${S.wave}: БОС — Злий Сніговик!` : `🌊 Хвиля ${S.wave}`, S.boss ? "#ff8a80" : "#fff");
-  if (S.wave >= 3 && !S.boss && Math.random() < .25) { const a = pickOne(Object.keys(ANOMALIES)); startAnom(a, S.waveLen); banner(`🌀 Хаос-хвиля: ${ANOMALIES[a].n}`, "#ea80fc"); }
+  if (S.chapter >= 2 && S.wave % 5 === 0) { spawnEnemy("boss"); banner(`🦹 Хвиля ${S.wave}: БОС — ${ENEMIES.boss.n}!`, "#ea80fc"); }
+  else banner(S.boss ? `☃️ Хвиля ${S.wave}: БОС — Злий Сніговик!` : `🌊 Хвиля ${S.wave}`, S.boss ? "#ff8a80" : "#fff");
+  if (S.wave >= 3 && !S.boss && S.wave % 5 && Math.random() < .25) { const a = pickOne(Object.keys(ANOMALIES)); startAnom(a, S.waveLen); banner(`🌀 Хаос-хвиля: ${ANOMALIES[a].n}`, "#ea80fc"); }
   renderSkills();
 }
 function endWave() {
   for (const o of S.items) if (o.bad) burst(o.x, o.y, "#999", 4);
   S.items = []; endAnom();
   if (S.boss) { banner("☃️ Сніговик утік… наступного разу!", "#ff8a80"); S.boss = null; }
+  if (S.en.some(e => e.boss)) banner("🦹 Алхімік утік у лабораторію…", "#ea80fc");
+  S.en = []; S.bul = []; S.pud = []; H.firing = { ice: false, fire: false }; H.heat = 0; H.overheat = 0;
   const gb = Math.round((10 + S.wave * 3) * D.goldMul); S.gold += gb; gainXP(6 * S.wave);
   H.hp = Math.min(D.maxHp, H.hp + D.maxHp * .3); H.mana = D.maxMana;
   for (const k in H.cd) H.cd[k] = 0; H.vortexT = H.shieldT = H.slowT = H.x2T = 0; H.shield = 0; S.buffs = {}; derive();
   if (!S.story.base1 && S.wave >= 7 && S.stats.bosses >= 1) { S.lastBonus = gb; enterBase(); return; }
+  saveGame("shop");
   S.phase = "shop"; S.shopT = SHOP_T; S.rerolls = 0; S.tab = H.sp > 0 ? "skills" : H.stp > 0 ? "stats" : "shop";
   if (S.offers.length < 2 || S.offers.every(o => o.sold)) S.offers = [genArtifact(D.luck, S.wave), genArtifact(D.luck, S.wave)];
   S.lastBonus = gb; renderShop(); $("shop").style.display = "flex";
@@ -134,23 +144,26 @@ function endWave() {
 function hitBoss(n) {
   const b = S.boss; if (!b) return;
   b.hp -= n; float("−" + n, b.x, 178, "#ff8a80", 20);
-  if (b.hp <= 0) {
-    S.boss = null; S.stats.bosses++;
+  if (b.hp <= 0) { S.boss = null; bossReward("☃️ СНІГОВИКА ПЕРЕМОЖЕНО!"); }
+}
+function bossReward(title) {
+  {
+    S.stats.bosses++;
     const g = Math.round((60 + S.wave * 10) * D.goldMul); S.gold += g; gainXP(25 + S.wave * 5); S.score += 50 * S.wave;
     for (const o of S.items) if (o.bad) o.done = true;
     const art = genArtifact(D.luck + 30, S.wave, 2);
     if (H.inv.length < INV) { H.inv.push(art); derive(); banner(`🎁 Трофей: ${art.icon} ${art.name}`, RARITY[art.rarity].c); }
     else { S.gold += Math.round(art.price / 2); banner(`🎁 Трофей → +${Math.round(art.price / 2)} 💰 (повний інвентар)`, "#ffd84a"); }
-    banner(`☃️ СНІГОВИКА ПЕРЕМОЖЕНО! +${g} 💰`, "#7CFC9A"); burst(OG.W() / 2, 150, "#ffffff", 40); OG.vibe(120);
+    banner(`${title} +${g} 💰`, "#7CFC9A"); burst(OG.W() / 2, 150, "#ffffff", 40); OG.vibe(120);
     S.waveT = Math.max(S.waveT, S.waveLen - 3);
   }
 }
 
 // ---------- buffs / anomalies ----------
 function addBuff(k) {
-  const B = BUFFS[k];
+  const B = BUFFS[k]; if (!B) return;
   if (k === "reset") { for (const c in H.cd) H.cd[c] = 0; H.mana = Math.min(D.maxMana, H.mana + 50); banner("🔮 Навички оновлено, +50 мани", "#ea80fc"); return; }
-  S.buffs[k] = B.d; derive(); banner(`${B.e} ${B.n} (${B.d} с)`, "#7CFC9A");
+  const had = S.buffs[k]; S.buffs[k] = B.d; derive(); if (!had) banner(`${B.e} ${B.n} (${B.d} с)`, "#7CFC9A");
 }
 function startAnom(k, dur) {
   endAnom(); S.anom = k; S.anomT = dur || ANOMALIES[k].d; S.stats.anoms++;
@@ -173,21 +186,22 @@ function caught(o) {
   o.done = true; const by = basketY();
   if (o.bad) { S.stats.dyn++; damage(o.dmg, o.x); return; }
   if (o.anom) { gainXP(5 + S.wave); S.gold += 2; float("🌀 стабілізовано", o.x, by - 30, "#ea80fc", 18); return; }
-  if (o.heal) { H.hp = Math.min(D.maxHp, H.hp + o.heal); float("+" + o.heal + " HP", o.x, by - 30, "#7CFC9A"); return; }
-  if (o.mana) { H.mana = Math.min(D.maxMana, H.mana + o.mana); float("+" + o.mana + " мани", o.x, by - 30, "#80d8ff"); return; }
+  if (o.heal) { H.hp = Math.min(D.maxHp, H.hp + o.heal); float("+" + o.heal + " HP", o.x, by - 30, "#7CFC9A"); if (o.hb) addBuff(o.hb); return; }
+  if (o.mana) { H.mana = Math.min(D.maxMana, H.mana + o.mana); float("+" + o.mana + " мани", o.x, by - 30, "#80d8ff"); if (o.hb) addBuff(o.hb); return; }
   if (o.buff) { addBuff(o.b); return; }
   if (o.gift) {
     const r = Math.random();
     if (r < .45) { const g = Math.round((10 + S.wave * 2 + Math.random() * 15) * D.goldMul); S.gold += g; float("🎁 +" + g + " 💰", o.x, by - 30, "#ffd84a"); }
     else if (r < .75) { gainXP(12 + S.wave * 3); float("🎁 +досвід", o.x, by - 30, "#7CFC9A"); }
-    else addBuff(pickOne(Object.keys(BUFFS)));
+    else addBuff(pickOne(RANDOM_BUFFS));
     return;
   }
   S.combo++; S.stats.caught++;
   const mul = comboMul() * (S.buffs.x2 ? 2 : 1) * (H.x2T > 0 ? 2 : 1);
   const p = Math.round(o.pts * mul); S.score += p;
   let g = o.gold * D.goldMul * (S.buffs.luck ? 2 : 1); if (Math.random() < D.luck / 200) { g *= 2; float("крит 💰", o.x + 30, by - 50, "#ffd84a", 16); }
-  S.gold += g; gainXP(o.xp * (1 + S.wave * .12));
+  S.gold += g; gainXP(o.xp * (1 + S.wave * .12) * (S.chapter >= 2 ? comboMul() : 1) * (S.buffs.xp2 ? 2 : 1));
+  if (S.chapter >= 2 && o.kind === "star") addBuff("xp2");
   if (S.boss && o.boss) hitBoss(o.boss);
   if (D.olivier && o.kind === "man" && ++H.olivier % 4 === 0) H.hp = Math.min(D.maxHp, H.hp + D.olivier);
   if (D.sparkle && Math.random() < D.sparkle) {
@@ -195,6 +209,128 @@ function caught(o) {
     if (t) { t.done = true; burst(t.x, t.y, "#ffd84a", 14); float("🎇", t.x, t.y, "#ffd84a"); }
   }
   float("+" + p, o.x, by - 30, o.pts > 1 ? "#ffd84a" : "#ffb347"); OG.vibe(10);
+}
+
+// ---------- chapter 2: enemies, weapons, puddles ----------
+function spawnEnemy(type, o = {}) {
+  const d = ENEMIES[type], sc = 1 + Math.max(0, S.wave - 8) * .12, hp = Math.round(d.hp * sc * (d.boss ? 1 + S.wave * .05 : 1));
+  const e = { type, ...d, x: o.x ?? 40 + Math.random() * (OG.W() - 80), y: o.y ?? -40, ty: d.lane ? rnd(d.lane[0], d.lane[1]) : 0,
+              hp, max: hp, dir: Math.random() < .5 ? -1 : 1, tt: (d.throwT || 3) * rnd(.6, 1.1), sum: 5, fz: 0, fzT: 0, fzLast: -9, flash: 0 };
+  S.en.push(e); return e;
+}
+function hurtEnemy(e, n, col = "#ff7043") {
+  if (e.dead) return;
+  n = Math.round(n); e.hp -= n; e.flash = .12; float("−" + n, e.x, e.y - 30, col, 16);
+  if (e.hp <= 0) {
+    e.dead = true; burst(e.x, e.y, e.mini ? "#9ccc65" : "#ea80fc", e.boss ? 40 : 14);
+    S.score += Math.round(e.pts * comboMul()); S.gold += e.gold * D.goldMul; gainXP(e.xp * (1 + S.wave * .1) * (S.buffs.xp2 ? 2 : 1));
+    S.stats.kills = (S.stats.kills || 0) + 1;
+    if (e.boss) { for (const q of S.en) if (!q.boss) { q.dead = true; burst(q.x, q.y, "#9ccc65", 8); } bossReward("🦹 АЛХІМІКА ПЕРЕМОЖЕНО!"); }
+  }
+}
+function freezeHit(e) {
+  const now = S.waveT; e.fz = now - e.fzLast < 4 ? e.fz + 1 : 1; e.fzLast = now;
+  const k = e.boss ? .5 : 1;
+  if (e.fz === 1) e.fzT = Math.max(e.fzT, .5 * k);
+  else if (e.fz === 2) e.fzT = Math.max(e.fzT, 1.5 * k);
+  else { e.fzT = Math.max(e.fzT, 5 * k); e.fz = 0; hurtEnemy(e, 25 + H.lvl * 2, "#80d8ff"); burst(e.x, e.y, "#80d8ff", 16); }
+  hurtEnemy(e, 2, "#80d8ff");
+}
+function fire(w) {
+  const by = basketY();
+  if (w === "fire") { if (H.overheat > 0) return; H.heat += WEAPONS.fire.heat; if (H.heat >= 100) { H.heat = 100; H.overheat = 1.6; banner("🔥 Вогнемет перегрівся!", "#ff7043"); } }
+  S.bul.push({ x: H.x, y: by - 34, vx: 0, w }); H.wcd[w] = WEAPONS[w].rate;
+}
+function stepCh2(dt) {
+  const W = OG.W(), by = basketY();
+  // weapons
+  for (const w of ["ice", "fire"]) { H.wcd[w] = Math.max(0, H.wcd[w] - dt); if (H.firing[w] && H.wcd[w] <= 0) fire(w); }
+  if (H.overheat > 0) { H.overheat -= dt; if (H.overheat <= 0) H.heat = 40; } else H.heat = Math.max(0, H.heat - 30 * dt);
+  // enemy spawning
+  S.enT -= dt;
+  const maxC = Math.min(7, 3 + Math.floor((S.wave - 8) / 2));
+  if (S.enT <= 0 && S.waveT < S.waveLen - 3 && S.en.filter(e => !e.boss).length < maxC) {
+    const r = Math.random();
+    if (r < .25) { const n = 2 + (Math.random() < .4 ? 1 : 0); for (let i = 0; i < n; i++) spawnEnemy("mini", { y: -30 - i * 40 }); }
+    else spawnEnemy(r < .65 ? "sci" : "cult");
+    S.enT = Math.max(1.3, 3.4 - (S.wave - 8) * .2) * (S.en.some(e => e.boss) ? 1.6 : 1);
+  }
+  // enemies
+  for (const e of S.en) {
+    if (e.dead) continue;
+    e.flash = Math.max(0, e.flash - dt);
+    if (e.fzT > 0) { e.fzT -= dt; continue; }
+    if (e.mini) {
+      e.y += e.fall * (1 + (S.wave - 8) * .04) * dt; e.x += Math.sign(H.x - e.x) * 22 * dt;
+      if (e.y >= by - 24) {
+        e.dead = true;
+        if (Math.abs(e.x - H.x) < D.width / 2 + 30) damage(e.dmg, e.x); else S.pud.push({ x: e.x, w: 80, t: 3.5 });
+        burst(e.x, by, "#9ccc65", 18);
+      }
+      continue;
+    }
+    if (e.y < e.ty) e.y += 90 * dt;
+    else { e.x += e.dir * e.spd * (1 + (S.wave - 8) * .03) * dt; if (e.x < 30 || e.x > W - 30) { e.dir *= -1; e.x = clamp(e.x, 30, W - 30); } }
+    if ((e.tt -= dt) <= 0 && e.y >= e.ty - 5) {
+      e.tt = e.throwT * rnd(.8, 1.2) * Math.max(.6, 1 - (S.wave - 8) * .03);
+      const n = e.boss ? 3 : 1;
+      for (let i = 0; i < n; i++) spawn("flask", { x: clamp(e.x + (i - (n - 1) / 2) * 60, 20, W - 20), y: e.y + 24, vy: 190 + S.wave * 6 });
+    }
+    if (e.boss && (e.sum -= dt) <= 0) { e.sum = 6; spawnEnemy("mini", { x: e.x - 50, y: e.y }); spawnEnemy("mini", { x: e.x + 50, y: e.y }); }
+  }
+  S.en = S.en.filter(e => !e.dead);
+  // bullets
+  for (const b of S.bul) {
+    const t = S.en.filter(e => e.y < b.y && Math.abs(e.x - b.x) < 90).sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))[0];
+    if (t) b.vx += clamp((t.x - b.x) * 8, -1400, 1400) * dt;
+    b.x += b.vx * dt; b.y -= 900 * dt;
+    for (const e of S.en) {
+      if (e.dead) continue;
+      if (Math.hypot(e.x - b.x, e.y - b.y) < (e.boss ? 46 : 26)) {
+        b.done = true;
+        if (b.w === "ice") freezeHit(e);
+        else hurtEnemy(e, (6 + H.lvl * .5) * (e.mini ? 3 : 1) * (e.fzT > 0 ? 1.2 : 1));
+        break;
+      }
+    }
+    if (b.y < -20) b.done = true;
+  }
+  S.bul = S.bul.filter(b => !b.done);
+  S.en = S.en.filter(e => !e.dead);
+  // puddles
+  for (const p of S.pud) {
+    p.t -= dt;
+    if (Math.abs(p.x - H.x) < p.w / 2 + D.width * .3) {
+      p.tick = (p.tick || 0) - dt;
+      if (p.tick <= 0) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) gameOver(); }
+    }
+  }
+  S.pud = S.pud.filter(p => p.t > 0);
+}
+function drawCh2() {
+  const Hh = OG.H();
+  for (const p of S.pud) {
+    x.globalAlpha = Math.min(1, p.t) * .7; x.fillStyle = "#7cb342"; x.beginPath(); x.ellipse(p.x, Hh - 72, p.w / 2, 9, 0, 0, 7); x.fill();
+    x.fillStyle = "#c5e1a5"; x.beginPath(); x.arc(p.x - 15 + Math.sin(p.t * 6) * 8, Hh - 76, 3, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+  for (const e of S.en) {
+    x.save(); x.translate(e.x, e.y);
+    const sz = e.boss ? 68 : e.mini ? 34 : 40;
+    if (e.mini) { x.shadowColor = "#76ff03"; x.shadowBlur = 16; }
+    if (e.boss) { x.shadowColor = "#ea80fc"; x.shadowBlur = 24; }
+    x.font = sz + "px serif"; x.globalAlpha = e.flash > 0 ? .5 : 1; x.fillText(e.e, 0, 0); x.shadowBlur = 0; x.globalAlpha = 1;
+    if (e.mini) { x.font = "14px serif"; x.fillText("☠️", 12, -14); }
+    if (e.fzT > 0) { x.fillStyle = "rgba(128,216,255,.35)"; x.beginPath(); x.arc(0, 0, sz * .62, 0, 7); x.fill(); x.font = "16px serif"; x.fillText("🧊", sz * .45, -sz * .4); }
+    if (e.fz > 0) { x.font = "11px system-ui"; x.fillStyle = "#80d8ff"; x.fillText("❄".repeat(e.fz), 0, sz * .55); }
+    const bw = e.boss ? 120 : 40; x.fillStyle = "#0009"; x.fillRect(-bw / 2, -sz * .62 - 8, bw, 5); x.fillStyle = e.boss ? "#ea80fc" : "#ff5a3c";
+    x.fillRect(-bw / 2, -sz * .62 - 8, bw * Math.max(0, e.hp / e.max), 5);
+    x.restore();
+  }
+  for (const b of S.bul) {
+    if (b.w === "ice") { x.fillStyle = "#b3e5fc"; x.shadowColor = "#80d8ff"; } else { x.fillStyle = "#ffab40"; x.shadowColor = "#ff3d00"; }
+    x.shadowBlur = 12; x.beginPath(); x.arc(b.x, b.y, b.w === "ice" ? 6 : 5, 0, 7); x.fill(); x.shadowBlur = 0;
+  }
 }
 
 // ---------- main step ----------
@@ -230,6 +366,7 @@ function step(dt) {
   if (S.spawnT <= 0 && S.waveT < S.waveLen - 1.5) {
     spawn(pick()); S.spawnT = Math.max(.18, .8 - S.wave * .035) * (S.anom === "storm" ? .3 : 1);
   }
+  if (S.chapter >= 2) stepCh2(dt);
   // boss
   if (S.boss) {
     const b = S.boss; b.x += b.dir * (70 + S.wave * 4) * dt; if (b.x < 50 || b.x > W - 50) b.dir *= -1;
@@ -262,6 +399,7 @@ function step(dt) {
     if (o.y > Hh - 70) {
       o.done = true;
       if (o.anom) startAnom(pickOne(Object.keys(ANOMALIES)));
+      else if (o.puddle) { S.pud.push({ x: o.x, w: 70, t: 3 }); burst(o.x, Hh - 70, "#9ccc65", 10); }
       else if (o.kind === "bomb") { burst(o.x, Hh - 70, "#ff7043", 18); if (Math.abs(o.x - H.x) < 95) damage(o.dmg * .5, H.x); }
       else if (o.kind === "man") S.combo = 0;
     }
@@ -295,6 +433,7 @@ function draw() {
     const b = S.boss; x.font = "64px serif"; x.fillText("☃️", b.x, 138 + Math.sin(performance.now() / 300) * 6);
     x.fillStyle = "#0008"; x.fillRect(W / 2 - 110, 180, 220, 10); x.fillStyle = "#ff5a3c"; x.fillRect(W / 2 - 110, 180, 220 * Math.max(0, b.hp / b.max), 10);
   }
+  if (S.chapter >= 2) drawCh2();
   const giant = S.anom === "giant" ? 1.8 : 1;
   for (const o of S.items) {
     x.save(); x.translate(o.x, o.y); x.rotate(o.bad ? Math.sin(o.rot) * .3 : o.rot * .2);
@@ -340,22 +479,36 @@ function hud() {
   if (S.anom) chips.push(`<span class="chip an">${ANOMALIES[S.anom].e} ${ANOMALIES[S.anom].n} ${Math.ceil(S.anomT)}</span>`);
   if (S.combo >= 8) chips.push(`<span class="chip cb">🔥 ×${comboMul()}</span>`);
   $("chips").innerHTML = chips.join("");
+  for (const w in WEAPONS) {
+    const b = document.querySelector(`.sk[data-w="${w}"]`); if (!b) continue;
+    const hot = w === "fire" ? H.heat : 0; b.querySelector(".heat i").style.width = hot + "%";
+    b.classList.toggle("over", w === "fire" && H.overheat > 0); b.querySelector(".cdn").textContent = w === "fire" && H.overheat > 0 ? "🥵" : "";
+  }
   for (const s of SKILLS) {
-    const b = document.querySelector(`.sk[data-k="${s.k}"]`), l = H.sk[s.k], cd = H.cd[s.k], full = s.cd[l] || 1;
+    const b = document.querySelector(`.sk[data-k="${s.k}"]`); if (!b) continue;
+    const l = H.sk[s.k], cd = H.cd[s.k], full = s.cd[l] || 1;
     b.classList.toggle("off", !l || H.mana < s.mana[l]); b.classList.toggle("can", canLearn(s.k));
     b.querySelector(".cdv").style.background = cd > 0 ? `conic-gradient(#000a ${360 * cd / (full * (1 - D.cdr))}deg, transparent 0)` : "none";
     b.querySelector(".cdn").textContent = cd > 0 ? Math.ceil(cd) : "";
   }
 }
+const slots = () => S.chapter >= 2 ? [{ w: "ice" }, { w: "fire" }, { k: "q" }, { k: "r" }] : SKILLS.map(s => ({ k: s.k }));
 function renderSkills() {
-  $("skills").innerHTML = SKILLS.map(s => {
-    const l = H.sk[s.k];
+  $("skills").innerHTML = slots().map(sl => {
+    if (sl.w) { const W = WEAPONS[sl.w]; return `<button class="sk wp" data-w="${sl.w}"><span class="ic">${W.icon}</span><span class="key">${W.key}</span>
+      <span class="heat"><i></i></span><span class="cdv"></span><span class="cdn"></span></button>`; }
+    const s = SKILLS.find(q => q.k === sl.k), l = H.sk[s.k];
     return `<button class="sk" data-k="${s.k}"><span class="ic">${s.icon}</span><span class="key">${s.key}</span>
       <span class="mc">${l ? s.mana[l] : ""}</span><span class="pips">${"●".repeat(l)}${"○".repeat(s.max - l)}</span>
       <span class="cdv"></span><span class="cdn"></span><span class="up">+</span></button>`;
   }).join("");
-  document.querySelectorAll(".sk").forEach(b => {
+  document.querySelectorAll(".sk[data-k]").forEach(b => {
     b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); const k = b.dataset.k; if (canLearn(k) && (e.target.classList.contains("up") || !H.sk[k])) learn(k); else cast(k); });
+  });
+  document.querySelectorAll(".sk[data-w]").forEach(b => {
+    const w = b.dataset.w, stop = e => { H.firing[w] = false; b.classList.remove("hold"); };
+    b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} if (S.phase === "wave" && !S.paused) { H.firing[w] = true; b.classList.add("hold"); } });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, stop));
   });
 }
 
@@ -386,8 +539,10 @@ function renderShop() {
       <button class="plus" data-st="${s.k}" ${H.stp ? "" : "disabled"}>+</button></div>`;
   } else {
     body += `<div class="hint2">Очки навичок: <b>${H.sp}</b>. Рівень навички L доступний з рівня героя 2L−1, ульта — з 6 / 12 / 18</div>`;
+    if (S.chapter >= 2) body += `<h4>🔫 Зброя (від Д.Білла)</h4>` + Object.values(WEAPONS).map(W => `<div class="row"><span class="ri">${W.icon}</span><span class="rd"><b>${W.name}</b><small>${W.desc}. Затисни кнопку — стріляє, кулі самонаводяться</small></span></div>`).join("") + `<h4>✨ Навички</h4>`;
     for (const s of SKILLS) {
       const l = H.sk[s.k], nxt = Math.min(s.max, l + 1);
+      if (sealed(s.k)) { body += `<div class="row" style="opacity:.55"><span class="ri">${s.icon}</span><span class="rd"><b>${s.key} · ${s.name}</b> <i>🔒</i><small>Запечатано: повернеться в наступному розділі (рівень ${l} збережено)</small></span></div>`; continue; }
       body += `<div class="row"><span class="ri">${s.icon}</span><span class="rd"><b>${s.key} · ${s.name}</b> <i>${"●".repeat(l)}${"○".repeat(s.max - l)}</i>
         <small>${l < s.max ? (l ? "Далі: " : "") + s.desc(nxt) : s.desc(l)} · мана ${s.mana[nxt]}, перезарядка ${s.cd[nxt]} с</small></span>
         <button class="plus" data-sk="${s.k}" ${canLearn(s.k) ? "" : "disabled"}>+</button></div>`;
@@ -425,12 +580,37 @@ $("shop").addEventListener("click", e => {
   renderShop(); hud();
 });
 
+// ---------- save / load ----------
+const SAVE_KEY = "og_catch_save_v1";
+function saveGame(where) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), where,
+      S: { wave: S.wave, score: S.score, gold: S.gold, chapter: S.chapter, story: S.story, stats: S.stats, offers: S.offers, lastBonus: S.lastBonus || 0 },
+      H: { lvl: H.lvl, xp: H.xp, sp: H.sp, stp: H.stp, pts: H.pts, sk: H.sk, hp: H.hp, mana: H.mana, inv: H.inv } }));
+    float("💾", OG.W() - 24, 70, "#7CFC9A", 18);
+  } catch (e) {}
+}
+function loadSave() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY)); return v && v.v === 1 ? v : null; } catch (e) { return null; } }
+function saveLabel(sv) { return `розділ ${sv.S.chapter} · хвиля ${sv.S.wave} · рівень ${sv.H.lvl}${sv.where === "base" ? " · база Д.Білла" : ""}`; }
+function resume(sv) {
+  newRun(); Object.assign(S, sv.S); Object.assign(H, sv.H); derive(); H.hp = Math.min(H.hp, D.maxHp);
+  OG.hide(); renderSkills();
+  if (sv.where === "base") resumeBase();
+  else { S.phase = "shop"; S.shopT = SHOP_T; S.tab = H.sp > 0 && slots().some(q => q.k && canLearn(q.k)) ? "skills" : H.stp > 0 ? "stats" : "shop"; if (!S.offers.length) S.offers = [genArtifact(D.luck, S.wave), genArtifact(D.luck, S.wave)]; renderShop(); $("shop").style.display = "flex"; }
+  banner("💾 Гру завантажено", "#7CFC9A"); hud();
+}
+
 // ---------- game over / loop / input ----------
 function gameOver() {
   if (S.phase === "over") return;
   S.phase = "over"; H.hp = 0;
   const extra = `<div class="sub">Розділ ${S.chapter} · хвиля ${S.wave} · рівень ${H.lvl} · спіймано ${S.stats.caught} · босів ${S.stats.bosses}</div>`;
-  setTimeout(() => OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra, () => { newRun(); renderSkills(); startWave(); }), 700);
+  const sv = loadSave();
+  const cont = sv ? `<button id="cont" class="alt">↩️ З останнього збереження<br><small style="font-weight:400">${saveLabel(sv)}</small></button>` : "";
+  setTimeout(() => {
+    OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra + cont, () => { newRun(); renderSkills(); startWave(); });
+    const c = document.getElementById("cont"); if (c) c.onclick = e => { e.stopPropagation(); resume(sv); };
+  }, 700);
 }
 function loop(t) {
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
@@ -443,10 +623,13 @@ $("c").addEventListener("pointermove", e => move(e.clientX));
 $("c").addEventListener("pointerdown", e => move(e.clientX));
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase(), map = { q: "q", w: "w", e: "e", r: "r", "й": "q", "ц": "w", "у": "e", "к": "r" };
-  if (map[k]) cast(map[k]);
+  if (map[k] && !(S.chapter >= 2 && sealed(map[k]))) cast(map[k]);
+  const wk = { a: "ice", "ф": "ice", s: "fire", "і": "fire", "ы": "fire" }[k];
+  if (wk && S.chapter >= 2 && S.phase === "wave") H.firing[wk] = true;
   if (e.key === "ArrowLeft") move(H.x - 80); if (e.key === "ArrowRight") move(H.x + 80);
   if (e.key === "Escape") togglePause();
 });
+addEventListener("keyup", e => { const wk = { a: "ice", "ф": "ice", s: "fire", "і": "fire", "ы": "fire" }[e.key.toLowerCase()]; if (wk) H.firing[wk] = false; });
 function togglePause() {
   if (S.phase !== "wave") return;
   S.paused = !S.paused;
@@ -468,5 +651,8 @@ OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Leg
 🍊 досвід і 💰 · ⭐ більше · 🎁 сюрприз · 🔋 HP · 💎 мана · ✨ бафи<br>
 🧨💣 — шкода! · 🌀 спіймай аномалію, бо як впаде — буде хаос<br>
 Між хвилями 15 с: крамниця, артефакти, характеристики. Кожна 5-та хвиля — бос ☃️</p>
-<button id="go">▶️ Почати</button></div>`).querySelector("#go").onclick = e => { e.stopPropagation(); startWave(); };
+${loadSave() ? `<button id="cont">▶️ Продовжити<br><small style="font-weight:400">${saveLabel(loadSave())}</small></button><button id="go" class="alt">🆕 Нова гра</button>` : `<button id="go">▶️ Почати</button>`}
+<div class="hint">💾 Гра зберігається після кожної хвилі</div></div>`);
+$("ov").querySelector("#go").onclick = e => { e.stopPropagation(); startWave(); };
+if ($("ov").querySelector("#cont")) $("ov").querySelector("#cont").onclick = e => { e.stopPropagation(); resume(loadSave()); };
 requestAnimationFrame(loop);

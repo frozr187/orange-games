@@ -46,7 +46,19 @@ const STORY = {
   ],
   ready: [
     { s: "bill", t: "Виспався? От і добре. Дорога на Околиці королівства відкрита." },
-    { s: "bill", t: "Помело живе десь за кількома хвилями звідси. Мандарини там падають ще густіше — тримайся." },
+    { s: "bill", t: "Але слухай уважно. Там уже не просто падає динаміт. Там господарює POISON." },
+    { choice: [
+      { t: "Що за POISON?", next: [{ s: "hero", t: "POISON? Хто це?" }] },
+      { t: "Звучить погано…", next: [{ s: "hero", t: "Звучить… не дуже." }] }
+    ] },
+    { s: "bill", t: "Напіврелігійний культ божевільних хіміків. Варять отрути, пестициди, усяку гидоту, що нищить їжу." },
+    { s: "bill", t: "Вони кидаються отруйними колбами. А ще виростили в лабораторіях отруєних сніговичків. Ті повзуть донизу й вибухають отрутою." },
+    { s: "bill", t: "Зате там ростуть яблука й персики. 🍎 Яблука лікують і запускають регенерацію. 🍑 Персики дають ману." },
+    { s: "bill", t: "І ще одне. Отрута POISON глушить частину твоїх навичок. Щит і Зимова мить там не працюватимуть — поки що." },
+    { s: "bill", t: "Тому тримай. ❄️ Заморожувальний пістолет: перший постріл морозить на мить, другий довше, третій — намертво, ще й б'є." },
+    { s: "bill", t: "І 🔥 вогнемет. Вогняні кулі — те, що треба проти отруєних сніговичків. Тільки не перегрій." },
+    { s: "nar", t: "🔫 Отримано: ❄️ Заморожувальний пістолет і 🔥 Вогнемет. Затисни кнопку зброї — вона стріляє, кулі самі наводяться на ворога над тобою." },
+    { s: "bill", t: "Помело живе десь за кількома хвилями звідси. Тримайся — і хай мандарини будуть з тобою." },
     { choice: [
       { t: "⚔️ Вирушаємо!", next: [{ s: "bill", t: "Удачі! І пам'ятай: ловиш мандарини — обходиш петарди." }], act: "go" },
       { t: "Ще трохи підготуюсь", next: [{ s: "bill", t: "Звісно. Крамниця працює, я нікуди не поспішаю. На відміну від мандаринів." }], act: "stay" }
@@ -94,7 +106,7 @@ function tapDialog() {
 
 // ---------- base hub ----------
 function enterBase() {
-  S.phase = "base"; S.story.base1 = true; S.story.rested = false; S.items = []; endAnom();
+  S.phase = "base"; S.story.base1 = true; S.story.rested = false; S.items = []; endAnom(); saveGame("base");
   $("shop").style.display = "none";
   const el = sceneEl(); el.style.display = "flex"; el.classList.add("fadein");
   renderHub();
@@ -114,7 +126,7 @@ function hubAction(a) {
     const el = sceneEl(); el.classList.add("sleep");
     el.querySelector(".zzz").textContent = "💤";
     setTimeout(() => {
-      H.hp = D.maxHp; H.mana = D.maxMana; for (const k in H.cd) H.cd[k] = 0; S.story.rested = true;
+      H.hp = D.maxHp; H.mana = D.maxMana; for (const k in H.cd) H.cd[k] = 0; S.story.rested = true; saveGame("base");
       el.querySelector(".zzz").textContent = "☀️ Ти прокинувся бадьорим. ❤️ і 💧 відновлено повністю";
       setTimeout(() => { el.classList.remove("sleep"); renderHub(); hud(); }, 1600);
     }, 1400);
@@ -128,8 +140,12 @@ function hubAction(a) {
 }
 function leaveBase() {
   const el = sceneEl(); el.style.display = "none"; el.classList.remove("fadein");
-  S.chapter = 2; S.story.ch2 = true;
-  banner(`🗺 Розділ 2: ${CHAPTERS[1].name}`, "#ffb347"); banner("🎯 Мета: знайти Помело", "#fff");
+  S.chapter = 2; S.story.ch2 = true; renderSkills();
   startWave();
+  banner(`🗺 Розділ 2: ${CHAPTERS[1].name}`, "#ffb347"); banner("🎯 Знайти Помело · стережись POISON", "#9ccc65");
+}
+function resumeBase() {
+  S.phase = "base"; S.items = []; $("shop").style.display = "none";
+  const el = sceneEl(); el.style.display = "flex"; renderHub();
 }
 document.addEventListener("DOMContentLoaded", () => {});

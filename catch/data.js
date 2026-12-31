@@ -11,7 +11,7 @@ const SKILLS = [
     desc: l => `Сповільнює все, що падає, на ${Math.round(SKILLS[2].amt[l] * 100)}% на ${SKILLS[2].dur[l]} с` },
   { k: "r", key: "R", icon: "🎆", name: "Новорічний феєрверк", max: 3, ult: true,
     cd: [0, 60, 50, 40], mana: [0, 100, 110, 120], rain: [0, 12, 18, 26], x2: [0, 4, 6, 8], boss: [0, 15, 25, 40],
-    desc: l => `Весь динаміт на екрані → золото, потім золотий дощ із ${SKILLS[3].rain[l]} мандаринів і очки ×2 на ${SKILLS[3].x2[l]} с. Боса б'є на ${SKILLS[3].boss[l]}` }
+    desc: l => `Весь динаміт і отрута на екрані → золото, потім золотий дощ із ${SKILLS[3].rain[l]} мандаринів і очки ×2 на ${SKILLS[3].x2[l]} с. Боса б'є на ${SKILLS[3].boss[l]}; ворогів POISON заморожує на 3 с і б'є на ${SKILLS[3].boss[l] * 2}` }
 ];
 const ULT_LVL = [6, 12, 18];
 
@@ -129,3 +129,28 @@ function genArtifact(luck, wave, minRarity = 0) {
   return { id: "rnd" + Math.random().toString(36).slice(2, 8), icon, name, price: Math.max(40, Math.round(price * (1 + wave * .02) / 5) * 5),
            mods, desc: lines.join(" · "), rarity: r, chaos: !!chaos, random: true };
 }
+
+// ---------- chapter 2: POISON ----------
+Object.assign(ITEMS, {
+  apple: { e: "🍎", good: 1, heal: 15, hb: "hreg" },
+  peach: { e: "🍑", good: 1, mana: 20, hb: "mreg" },
+  flask: { e: "🧪", bad: 1, dmg: 14, puddle: 1 }
+});
+Object.assign(BUFFS, {
+  xp2: { e: "📚", n: "Досвід ×2", d: 8 },
+  hreg: { e: "🍎", n: "Регенерація +3 HP/с", d: 6 },
+  mreg: { e: "🍑", n: "Регенерація мани +4/с", d: 6 }
+});
+const RANDOM_BUFFS = ["luck", "haste", "x2", "wide", "freeze", "reset", "xp2"];
+const WEAPONS = {
+  ice: { icon: "❄️", name: "Заморожувальний пістолет", rate: .45, col: "#80d8ff", key: "A",
+         desc: "1-ше влучання — заморозка 0.5 с, 2-ге — ще 1.5 с, 3-тє — 5 с і шкода" },
+  fire: { icon: "🔥", name: "Вогнемет", rate: .16, col: "#ff7043", key: "S", heat: 9,
+          desc: "Вогняні кулі. Проти отруєних сніговичків ×3 шкоди. Перегрівається" }
+};
+const ENEMIES = {
+  sci: { e: "🧑‍🔬", n: "Хімік POISON", hp: 38, spd: 55, throwT: 2.8, xp: 14, gold: 6, pts: 10, lane: [170, 250] },
+  cult: { e: "🧙", n: "Культист POISON", hp: 26, spd: 85, throwT: 2.1, xp: 11, gold: 5, pts: 8, lane: [150, 230] },
+  mini: { e: "☃️", n: "Отруєний сніговичок", hp: 16, spd: 0, fall: 42, xp: 8, gold: 3, pts: 6, mini: 1, dmg: 20 },
+  boss: { e: "🦹", n: "Верховний алхімік POISON", hp: 260, spd: 60, throwT: 1.8, xp: 120, gold: 120, pts: 300, boss: 1, lane: [170, 170] }
+};
