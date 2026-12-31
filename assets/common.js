@@ -18,9 +18,12 @@ const OG = (() => {
     const o = overlay(`<div class="card"><h2>${title}</h2><div class="big">${score}</div>
       <div class="sub">${rec ? "🏆 Новий особистий рекорд!" : "Рекорд: " + b}</div>${extra || ""}
       <button id="again">🔁 Ще раз</button>
+      ${window.TelegramGameProxy ? `<button id="share" class="alt">📣 Поділитися</button>` : ""}
       ${nonce && bot ? `<button id="send" class="alt">📤 Зарахувати в чат</button><div class="hint">Відкриється бот — натисни «Start», і результат з'явиться в таблиці групи</div>`
               : `<div class="hint">Запускай гру з чату через бота, щоб результат потрапив у таблицю</div>`}</div>`);
     o.querySelector("#again").onclick = (e) => { e.stopPropagation(); hide(); restart(); };
+    const sh = o.querySelector("#share");
+    if (sh) sh.onclick = (e) => { e.stopPropagation(); try { TelegramGameProxy.shareScore(); } catch (err) {} };
     const s = o.querySelector("#send");
     if (s) s.onclick = (e) => { e.stopPropagation(); location.href = `https://t.me/${bot}?start=g${nonce}_${Math.max(0, Math.floor(score))}`; };
   }
