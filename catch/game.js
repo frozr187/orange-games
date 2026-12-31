@@ -18,11 +18,12 @@ const inv = () => H.invT > 0;
 function newRun() {
   S = { phase: "intro", wave: 0, waveT: 0, waveLen: 30, items: [], fx: [], txt: [], score: 0, gold: 0, spawnT: 0, combo: 0,
         buffs: {}, anom: null, anomT: 0, boss: null, shopT: 0, offers: [], rerolls: 0, tab: "shop", paused: false,
-        stats: { caught: 0, dyn: 0, bosses: 0, anoms: 0 }, hole: null, wind: 0, sellArm: null, msg: [], chapter: 1, story: {}, en: [], bul: [], pud: [], enT: 0 };
+        stats: { caught: 0, dyn: 0, bosses: 0, anoms: 0 }, fly: [], clock: 0, roflT: 40, hole: null, wind: 0, sellArm: null, msg: [], chapter: 1, story: {}, en: [], bul: [], pud: [], enT: 0 };
   H = { x: OG.W() / 2, tx: OG.W() / 2, lvl: 1, xp: 0, sp: 1, stp: 0, pts: { spd: 0, width: 0, magnet: 0, armor: 0, luck: 0, vit: 0 },
         sk: { q: 0, w: 0, e: 0, r: 0 }, cd: { q: 0, w: 0, e: 0, r: 0 }, hp: 100, mana: 100, inv: [],
         shield: 0, shieldT: 0, vortexT: 0, vortexR: 0, slowT: 0, slowAmt: 0, x2T: 0, olivier: 0,
         wcd: { ice: 0, fire: 0 }, heat: 0, overheat: 0, firing: { ice: false, fire: false },
+        t: {}, te: {}, tog: {}, hold: {}, mash: {}, mashT: {}, acc: {}, log: [], echo: 0,
         hero: HERO.id, invT: 0, cloneT: 0, autoT: 0, wideT: 0, wideMul: 1, magT: 0, fortT: 0, fortDmg: 0 };
   derive(); H.hp = D.maxHp; H.mana = D.maxMana;
 }
@@ -33,6 +34,7 @@ function mods() {
 }
 function derive() {
   const m = mods(), p = H.pts, b = S.buffs, B = HERO.base;
+  for (const s of SKILLS) { const l = H.sk[s.k]; if (l && s.pmods && (s.mode === "passive" || (s.mode === "toggle" && H.tog && H.tog[s.k]))) { const pm = s.pmods(l); for (const k in pm) m[k] = (m[k] || 0) + pm[k]; } }
   D = {
     spd: B.spd * Math.max(.4, 1 + .06 * p.spd + (m.spd || 0)) * (b.haste ? 1.5 : 1),
     width: Math.min(OG.W() * .45, B.width * (1 + .04 * p.width + (m.width || 0)) * (b.wide ? 1.5 : 1)),
@@ -40,12 +42,12 @@ function derive() {
     armorRed: clamp((p.armor + (m.armor || 0) + (B.armor || 0)) * .05, -.3, .7),
     luck: 3 * p.luck + (m.luck || 0) + (B.luck || 0),
     maxHp: Math.round(Math.max(30, B.hp + 10 * p.vit + (m.hp || 0))),
-    maxMana: Math.round(B.mana + (m.mana || 0)),
+    maxMana: Math.round(B.mana + (m.mana || 0) + 2 * (H.lvl - 1)),
     regen: (m.regen || 0) + (b.hreg ? 3 : 0) + (B.regen || 0),
     mregen: Math.max(0, 2 + H.lvl * .1 + (m.mregen || 0)) + (b.mreg ? 4 : 0) + (B.mregen || 0), dodge: B.dodge || 0,
     cdr: clamp(m.cdr || 0, 0, .5), ultcdr: clamp(m.ultcdr || 0, 0, .5),
     xpMul: 1 + (m.xp || 0), goldMul: 1 + (m.gold || 0) + (B.gold || 0),
-    sparkle: m.sparkle || 0, defuse: clamp(m.defuse || 0, 0, .8), olivier: m.olivier || 0, anomMul: 1 + (m.anom || 0)
+    sparkle: m.sparkle || 0, defuse: clamp(m.defuse || 0, 0, .8), olivier: m.olivier || 0, anomMul: 1 + (m.anom || 0), anomRed: clamp(m.anomRed || 0, 0, .9)
   };
   H.hp = Math.min(H.hp, D.maxHp); H.mana = Math.min(H.mana, D.maxMana);
 }
@@ -83,10 +85,25 @@ function cast(k) {
   const s = SKILLS.find(s => s.k === k), l = H.sk[k];
   if (sealed(k)) { banner("🔒 Ця навичка поки запечатана", "#ff8a80"); return; }
   if (!l) { if (canLearn(k)) learn(k); else banner("Навичку ще не вивчено", "#ff8a80"); return; }
+  const mode = s.mode || "active";
+  if (mode === "passive") { float("✨ пасивна — працює сама", H.x, basketY() - 70, "#b2ebf2", 15); return; }
+  if (mode === "hold") return;
+  if (mode === "toggle") {
+    if (!H.tog[k] && H.mana < s.drain[l]) { banner("Не вистачає мани 💧", "#80d8ff"); return; }
+    H.tog[k] = !H.tog[k]; derive(); banner(`${s.icon} ${s.name}: ${H.tog[k] ? "УВІМК" : "ВИМК"}`, H.tog[k] ? "#7CFC9A" : "#aaa"); hud(); return;
+  }
   if (H.cd[k] > 0) return;
+  if (mode === "mash") {
+    if (s.tapCost) { if (H.mana < s.tapCost) { banner("Не вистачає мани 💧", "#80d8ff"); return; } H.mana -= s.tapCost; }
+    H.mash[k] = (H.mash[k] || 0) + 1; H.mashT[k] = .7; s.tap && s.tap(l);
+    if (H.mash[k] < s.need[l]) { hud(); return; }
+    H.mash[k] = 0;
+  }
   const cost = s.mana[l]; if (H.mana < cost) { banner("Не вистачає мани 💧", "#80d8ff"); return; }
   H.mana -= cost; H.cd[k] = s.cd[l] * (1 - D.cdr) * (s.ult ? 1 - D.ultcdr : 1);
   const by = basketY(), T = s.type;
+  if (s.on) s.on(l);
+  if (s.quote) banner(pickOne(s.quote), "#fff59d");
   if (T === "vortex") { H.vortexT = s.dur[l]; H.vortexR = s.rad[l]; burst(H.x, by, "#ffb347", 16); }
   if (T === "shield") { H.shield = s.blocks[l]; H.shieldT = s.dur[l]; burst(H.x, by, "#80d8ff", 16); }
   if (T === "slow") { H.slowT = s.dur[l]; H.slowAmt = s.amt[l]; banner("⏳ Час сповільнився", "#b3e5fc"); }
@@ -152,7 +169,7 @@ function spawn(kind, o = {}) {
 function startWave() {
   S.wave++; S.phase = "wave"; S.waveT = 0; S.items = []; S.spawnT = .5; S.combo = 0; S.en = []; S.bul = []; S.pud = []; S.enT = 1.5;
   S.waveLen = S.wave % 5 === 0 ? 45 : 24 + Math.min(16, S.wave);
-  S.script = {}; S.defence = false;
+  S.script = {}; S.defence = false; S.fly = []; H.tog = {}; H.hold = {}; H.mash = {}; H.t = {}; H.te = {}; H.log = []; derive();
   const ch2 = S.chapter === 2;
   if (ch2 && S.wave === 14 && !S.story.suit) { S.waveLen = 42; S.script.cata = true; S.script.noDie = true; }
   if (ch2 && S.wave >= 15 && !S.story.ri) { S.waveLen = 55; S.script.gate = true; }
@@ -211,10 +228,11 @@ function anomPool() { return pickOne(chemTime() && Math.random() < .7 ? CHEM_ANO
 function damageAnom(n, px) {
   if (H.fortT > 0) { fortHit(px ?? H.x); return; }
   if (inv()) return;
-  const d = Math.max(1, Math.round(n * (1 + S.wave * .03) * (S.story.suit ? .05 : 1) * (S.script && S.script.cata && !S.story.suit ? 1.6 : 1)));
+  let d = Math.max(1, Math.round(n * (1 + S.wave * .03) * (S.story.suit ? .05 : 1) * (1 - D.anomRed) * (S.script && S.script.cata && !S.story.suit ? 1.6 : 1)));
+  d = Math.round(skillHit(d, px ?? H.x)); if (d <= 0) return; H.log.push({ t: S.clock, d });
   H.hp -= d; float((S.story.suit ? "🦾 " : "☣️ ") + "−" + d, px ?? H.x, basketY() - 40, S.story.suit ? "#80d8ff" : "#9ccc65", 16);
   if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp);
-  if (H.hp <= 0) gameOver();
+  if (H.hp <= 0) die();
 }
 function startAnom(k, dur) {
   endAnom(); S.anom = k; S.anomT = dur || ANOMALIES[k].d; S.stats.anoms++;
@@ -227,6 +245,15 @@ function startAnom(k, dur) {
 function endAnom() { S.anom = null; S.anomT = 0; S.wind = 0; S.hole = null; S.gas = null; }
 
 // ---------- catching / damage ----------
+function skillHit(d, px) {
+  for (const s of SKILLS) { const l = H.sk[s.k]; if (l && s.hit && d > 0) d = s.hit(d, px, l); }
+  return d;
+}
+function die() {
+  if (H.hp > 0) return;
+  for (const s of SKILLS) { const l = H.sk[s.k]; if (l && s.save && s.save(l)) return; }
+  gameOver();
+}
 function fortHit(px) {
   S.gold += 4; float("🏰 +4💰", px, basketY() - 30, "#ffd84a", 18); burst(px, basketY(), "#ffd84a", 10);
   if (S.boss) hitBoss(Math.round(H.fortDmg / 5));
@@ -238,13 +265,15 @@ function damage(base, px) {
   if (D.dodge && Math.random() < D.dodge) { float("💨 ухилився", px, basketY() - 30, "#d7ccc8", 16); return; }
   if (H.shield > 0) { H.shield--; S.gold += 3; float("🛡 +3💰", px, basketY() - 30, "#80d8ff"); burst(px, basketY(), "#80d8ff", 12); return; }
   if (Math.random() < D.defuse) { S.gold += 5; float("🧤 знешкоджено +5💰", px, basketY() - 30, "#ffd84a", 18); return; }
-  const dmg = Math.round(base * (1 + S.wave * .04) * (1 - D.armorRed));
+  const dmg = Math.round(skillHit(base * (1 + S.wave * .04) * (1 - D.armorRed), px)); if (dmg <= 0) return;
+  H.log.push({ t: S.clock, d: dmg }); if (H.log.length > 40) H.log.shift();
   H.hp -= dmg; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); S.combo = 0; S.shake = 12; OG.vibe(140); float("−" + dmg + " HP", px, basketY() - 30, "#ff5a3c", 24); burst(px, basketY(), "#ff5a3c", 16);
-  if (H.hp <= 0) gameOver();
+  if (H.hp <= 0) die();
 }
 const comboMul = () => Math.min(3, 1 + Math.floor(S.combo / 8) * .25);
 function caught(o) {
   o.done = true; const by = basketY();
+  if (!o.bad && !o.anomDmg) for (const s of SKILLS) { const l = H.sk[s.k]; if (l && s.catchFx) s.catchFx(o, l); }
   if (o.anomDmg) { damageAnom(o.anomDmg, o.x); burst(o.x, by, "#9ccc65", 10); return; }
   if (o.bad) { S.stats.dyn++; damage(o.dmg, o.x); return; }
   if (o.anom) { gainXP(5 + S.wave); S.gold += 2; float("🌀 стабілізовано", o.x, by - 30, "#ea80fc", 18); return; }
@@ -402,7 +431,7 @@ function stepCh2(dt) {
     p.t -= dt;
     if (Math.abs(p.x - H.x) < p.w / 2 + D.width * .3) {
       p.tick = (p.tick || 0) - dt;
-      if (p.tick <= 0 && !inv()) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) gameOver(); }
+      if (p.tick <= 0 && !inv()) { p.tick = .5; const d = Math.round(5 * (1 + S.wave * .03) * (1 - D.armorRed)); H.hp -= d; if (S.script && S.script.noDie) H.hp = Math.max(1, H.hp); float("☠️ −" + d, H.x, by - 40, "#9ccc65", 16); if (H.hp <= 0) die(); }
     }
   }
   S.pud = S.pud.filter(p => p.t > 0);
@@ -457,6 +486,24 @@ function step(dt) {
   let changed = false;
   for (const k in S.buffs) { S.buffs[k] -= dt; if (S.buffs[k] <= 0) { delete S.buffs[k]; changed = true; } }
   if (changed) derive();
+  S.clock += dt;
+  for (const k in H.t) if (H.t[k] > 0 && (H.t[k] -= dt) <= 0) { H.t[k] = 0; const f = H.te[k]; delete H.te[k]; f && f(); }
+  for (const s of SKILLS) {
+    const l = H.sk[s.k]; if (!l) continue; const m = s.mode, sl = sealed(s.k);
+    if (m === "toggle") { if (H.tog[s.k]) { if (sl || H.mana < s.drain[l] * dt) { H.tog[s.k] = false; derive(); banner(`${s.icon} ${s.name}: ВИМК (мана)`, "#aaa"); } else { H.mana -= s.drain[l] * dt; s.tick && s.tick(dt, l); } } continue; }
+    if (m === "hold") { if (H.hold[s.k] && !sl && H.mana >= s.drain[l] * dt) { H.mana -= s.drain[l] * dt; s.tick && s.tick(dt, l); } continue; }
+    if (m === "mash" && H.mash[s.k] > 0 && (H.mashT[s.k] -= dt) <= 0) H.mash[s.k] = Math.max(0, H.mash[s.k] - 4 * dt);
+    if (s.tick && (m === "passive" || !sl)) s.tick(dt, l);
+  }
+  for (const f of S.fly) {
+    f.t -= dt;
+    if (f.orbit) { f.a += dt * 4; f.x = H.x + Math.cos(f.a) * f.R; f.y = by - 70 + Math.sin(f.a) * f.R * .55; } else { f.x += f.vx * dt; f.y += f.vy * dt; }
+    for (const o of S.items) if (!o.done && (o.bad || o.anomDmg) && Math.hypot(o.x - f.x, o.y - f.y) < f.r) { o.done = true; S.gold += 1; burst(o.x, o.y, "#ffd84a", 8); }
+    if (f.dmg) { for (const e of S.en) if (!f.hit.has(e) && Math.hypot(e.x - f.x, e.y - f.y) < f.r + 20) { f.hit.add(e); hurtEnemy(e, f.dmg, "#ffd84a"); }
+      if (S.boss && !f.hit.has("boss") && Math.hypot(S.boss.x - f.x, 138 - f.y) < f.r + 40) { f.hit.add("boss"); hitBoss(Math.round(f.dmg * .4)); } }
+  }
+  S.fly = S.fly.filter(f => f.t > 0 && f.y < Hh + 80 && f.x > -200 && f.x < W + 260);
+  if (!S.inDialog && !(S.script && (S.script.cata || S.script.gate)) && (S.roflT -= dt) <= 0) { S.roflT = rnd(40, 70); const [t, f] = pickOne(ROFL); banner(t, "#fff59d"); f(); }
   for (const k of ["invT", "cloneT", "autoT", "wideT", "magT", "fortT"]) H[k] = Math.max(0, H[k] - dt);
   if (H.autoT > 0) { const t = S.items.filter(o => !o.bad && !o.anomDmg && !o.done).sort((a, b) => b.y - a.y)[0]; if (t) H.tx = t.x; }
   H.vortexT = Math.max(0, H.vortexT - dt); H.slowT = Math.max(0, H.slowT - dt); H.x2T = Math.max(0, H.x2T - dt);
@@ -466,7 +513,7 @@ function step(dt) {
 
   // hero movement
   const target = S.anom === "invert" ? W - H.tx : H.tx, dx = target - H.x;
-  H.x += Math.sign(dx) * Math.min(Math.abs(dx), D.spd * (H.autoT > 0 ? 1.6 : 1) * dt); H.x = clamp(H.x, bw() / 2, W - bw() / 2);
+  if (!(H.t.root > 0)) H.x += Math.sign(dx) * Math.min(Math.abs(dx), D.spd * (H.autoT > 0 ? 1.6 : 1) * dt); H.x = clamp(H.x, bw() / 2, W - bw() / 2);
 
   // spawning
   S.spawnT -= dt;
@@ -552,6 +599,11 @@ function draw() {
   // hero
   if (H) {
     const bw = D.width * (H.wideT > 0 ? H.wideMul : 1);
+    if (H.t.laser > 0) { const gl = x.createLinearGradient(H.x - 14, 0, H.x + 14, 0); gl.addColorStop(0, "#00e5ff00"); gl.addColorStop(.5, "#e0ffffee"); gl.addColorStop(1, "#00e5ff00");
+      x.fillStyle = gl; x.fillRect(H.x - 14, 0, 28, by - 20); x.fillStyle = "#00e5ff55"; x.fillRect(H.x - 30, 0, 60, by - 20); }
+    if (H.t.spoon > 0) { x.font = "30px serif"; x.fillText("🥄", H.x + bw / 2 + 14, by - 40 + Math.sin(S.clock * 40) * 8); }
+    if (H.t.mirror > 0 || H.t.moon > 0 || H.t.eternal > 0) { x.strokeStyle = H.t.moon > 0 ? "#ef5350aa" : "#cfd8dcaa"; x.lineWidth = 3; x.setLineDash([4, 6]); x.beginPath(); x.arc(H.x, by - 10, bw / 2 + 34, Math.PI, 2 * Math.PI); x.stroke(); x.setLineDash([]); }
+    for (const f of S.fly) { x.save(); x.translate(f.x, f.y); if (f.orbit) x.rotate(S.clock * 8); x.font = f.size + "px serif"; x.fillText(f.e, 0, 0); x.restore(); }
     if (H.cloneT > 0) { const c = OG.W() - H.x; x.globalAlpha = .45; x.fillStyle = "#8b4a1c"; x.fillRect(c - bw / 2 + 6, by - 12, bw - 12, 36); x.font = "26px serif"; x.fillText(HERO.icon, c, by - 28); x.globalAlpha = 1; }
     if (H.invT > 0 || H.fortT > 0) { x.strokeStyle = H.fortT > 0 ? "#ffd84acc" : "#fff8"; x.lineWidth = 3; x.beginPath(); x.arc(H.x, by - 10, bw / 2 + 24, Math.PI, 2 * Math.PI); x.stroke(); }
     if (H.vortexT > 0) { x.strokeStyle = "#ffb34766"; x.lineWidth = 2; x.setLineDash([6, 8]); x.beginPath(); x.arc(H.x, by, H.vortexR, Math.PI, 2 * Math.PI); x.stroke(); x.setLineDash([]); }
@@ -595,8 +647,10 @@ function hud() {
   }
   for (const s of SKILLS) {
     const b = document.querySelector(`.sk[data-k="${s.k}"]`); if (!b) continue;
-    const l = H.sk[s.k], cd = H.cd[s.k], full = s.cd[l] || 1;
-    b.classList.toggle("off", !l || H.mana < s.mana[l]); b.classList.toggle("can", canLearn(s.k));
+    const l = H.sk[s.k], cd = H.cd[s.k], full = s.cd[l] || 1, m = s.mode;
+    b.classList.toggle("off", !l || (m === "toggle" || m === "hold" ? H.mana < (s.drain[l] || 0) * .2 : m !== "passive" && H.mana < s.mana[l])); b.classList.toggle("can", canLearn(s.k));
+    b.classList.toggle("ton", !!H.tog[s.k]); b.classList.toggle("hold", !!H.hold[s.k]);
+    if (m === "mash") b.querySelector(".heat i").style.width = (l ? 100 * (H.mash[s.k] || 0) / s.need[l] : 0) + "%";
     b.querySelector(".cdv").style.background = cd > 0 ? `conic-gradient(#000a ${360 * cd / (full * (1 - D.cdr))}deg, transparent 0)` : "none";
     b.querySelector(".cdn").textContent = cd > 0 ? Math.ceil(cd) : "";
   }
@@ -607,12 +661,18 @@ function renderSkills() {
     if (sl.w) { const W = WEAPONS[sl.w]; return `<button class="sk wp" data-w="${sl.w}"><span class="ic">${W.icon}</span><span class="key">${W.key}</span>
       <span class="heat"><i></i></span><span class="cdv"></span><span class="cdn"></span></button>`; }
     const s = SKILLS.find(q => q.k === sl.k), l = H.sk[s.k];
-    return `<button class="sk" data-k="${s.k}"><span class="ic">${s.icon}</span><span class="key">${s.key}</span>
-      <span class="mc">${l ? s.mana[l] : ""}</span><span class="pips">${"●".repeat(l)}${"○".repeat(s.max - l)}</span>
+    const m = s.mode, mc = !l ? "" : m === "passive" ? "" : m === "toggle" || m === "hold" ? s.drain[l] + "/с" : s.mana[l];
+    return `<button class="sk m-${m}" data-k="${s.k}"><span class="ic">${s.icon}</span><span class="key">${s.key}</span>${MODE_TAG[m] ? `<span class="tag">${MODE_TAG[m]}</span>` : ""}
+      ${m === "mash" ? `<span class="heat"><i></i></span>` : ""}<span class="mc">${mc}</span><span class="pips">${"●".repeat(l)}${"○".repeat(s.max - l)}</span>
       <span class="cdv"></span><span class="cdn"></span><span class="up">+</span></button>`;
   }).join("");
   document.querySelectorAll(".sk[data-k]").forEach(b => {
-    b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); const k = b.dataset.k; if (canLearn(k) && (e.target.classList.contains("up") || !H.sk[k])) learn(k); else cast(k); });
+    const k = b.dataset.k, s = SKILLS.find(q => q.k === k);
+    b.addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault();
+      if (canLearn(k) && (e.target.classList.contains("up") || !H.sk[k])) { learn(k); return; }
+      if (s.mode === "hold") { if (!H.sk[k] || sealed(k) || S.phase !== "wave") return; try { b.setPointerCapture(e.pointerId); } catch (_) {} H.hold[k] = true; return; }
+      cast(k); });
+    if (s.mode === "hold") ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => { H.hold[k] = false; }));
   });
   document.querySelectorAll(".sk[data-w]").forEach(b => {
     const w = b.dataset.w, stop = e => { H.firing[w] = false; b.classList.remove("hold"); };
@@ -655,7 +715,7 @@ function renderShop() {
       const l = H.sk[s.k], nxt = Math.min(s.max, l + 1);
       if (sealed(s.k)) { body += `<div class="row" style="opacity:.55"><span class="ri">${s.icon}</span><span class="rd"><b>${s.key} · ${s.name}</b> <i>🔒</i><small>Запечатано: повернеться в наступному розділі (рівень ${l} збережено)</small></span></div>`; continue; }
       body += `<div class="row"><span class="ri">${s.icon}</span><span class="rd"><b>${s.key} · ${s.name}</b> <i>${"●".repeat(l)}${"○".repeat(s.max - l)}</i>
-        <small>${l < s.max ? (l ? "Далі: " : "") + s.desc(nxt) : s.desc(l)} · мана ${s.mana[nxt]}, перезарядка ${s.cd[nxt]} с</small></span>
+        <small><em class="mt mt-${s.mode}">${MODE_UA[s.mode]}</em> ${l < s.max ? (l ? "Далі: " : "") + s.desc(nxt) : s.desc(l)}${s.mode === "passive" ? "" : s.mode === "toggle" || s.mode === "hold" ? ` · ${s.drain[nxt]} мани/с` : ` · мана ${s.mana[nxt]}, перезарядка ${s.cd[nxt]} с`}</small></span>
         <button class="plus" data-sk="${s.k}" ${canLearn(s.k) ? "" : "disabled"}>+</button></div>`;
     }
   }
@@ -757,13 +817,14 @@ $("c").addEventListener("pointermove", e => move(e.clientX));
 $("c").addEventListener("pointerdown", e => move(e.clientX));
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase(), map = { q: "q", w: "w", e: "e", r: "r", "й": "q", "ц": "w", "у": "e", "к": "r" };
-  if (map[k] && !(S.chapter >= 2 && sealed(map[k]))) cast(map[k]);
+  if (map[k] && !(S.chapter >= 2 && sealed(map[k]))) { const sk = SKILLS.find(q => q.k === map[k]);
+    if (sk.mode === "hold") { if (H.sk[map[k]] && S.phase === "wave") H.hold[map[k]] = true; } else if (!(e.repeat && (sk.mode === "mash" || sk.mode === "toggle"))) cast(map[k]); }
   const wk = { a: "ice", "ф": "ice", s: "fire", "і": "fire", "ы": "fire" }[k];
   if (wk && S.chapter >= 2 && S.phase === "wave") H.firing[wk] = true;
   if (e.key === "ArrowLeft") move(H.x - 80); if (e.key === "ArrowRight") move(H.x + 80);
   if (e.key === "Escape") togglePause();
 });
-addEventListener("keyup", e => { const wk = { a: "ice", "ф": "ice", s: "fire", "і": "fire", "ы": "fire" }[e.key.toLowerCase()]; if (wk) H.firing[wk] = false; });
+addEventListener("keyup", e => { const hk = { q: "q", w: "w", e: "e", r: "r", "й": "q", "ц": "w", "у": "e", "к": "r" }[e.key.toLowerCase()]; if (hk && H) H.hold[hk] = false; const wk = { a: "ice", "ф": "ice", s: "fire", "і": "fire", "ы": "fire" }[e.key.toLowerCase()]; if (wk) H.firing[wk] = false; });
 function togglePause() {
   if (S.phase !== "wave" || S.inDialog) return;
   S.paused = !S.paused;
@@ -788,24 +849,27 @@ $("ri").addEventListener("pointerdown", e => {
 });
 $("ri").addEventListener("click", e => { if ($("ri").classList.contains("talk")) tapDialog(); });
 $("scene").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) hubAction(b.dataset.h); else tapDialog(); });
-function heroCard(h, on) {
-  const sk = h.skills.map(q => `${q.icon} <b>${q.key}</b> ${q.name}`).join(" · ");
-  return `<button class="hero ${on ? "on" : ""}" data-hero="${h.id}"><span class="hi">${h.icon}</span><span class="ht"><b>${h.name}</b> <i>${h.role}</i>
-    <small>❤️ ${h.base.hp} · 💧 ${h.base.mana} · 🏃 ${h.base.spd} · 🧺 ${h.base.width} · ${h.passive}</small><small class="hs">${sk}</small></span></button>`;
+function heroCard(h, on) { return `<button class="hero ${on ? "on" : ""}" data-hero="${h.id}"><span class="hi">${h.icon}</span><b>${h.name.split(" ")[0]}</b></button>`; }
+function heroInfo(h) {
+  const bar = (n, v, max, c) => `<div class="st"><span>${n}</span><div class="sb2"><i style="width:${Math.min(100, 100 * v / max)}%;background:${c}"></i></div><em>${v}</em></div>`;
+  return `<div class="hinfo"><div class="hh"><span class="hbig">${h.icon}</span><div><b>${h.name}</b><small>${h.role}</small><small class="pv">◆ ${h.passive}</small></div></div>
+  ${bar("HP", h.base.hp, 160, "#ff5a6e")}${bar("MANA", h.base.mana, 150, "#40c4ff")}${bar("SPD", h.base.spd, 950, "#69f0ae")}${bar("BASKET", h.base.width, 120, "#ffd740")}
+  <div class="hsk">${h.skills.map(q => `<div class="hsr"><span class="hsi">${q.icon}</span><div><b>${q.key} · ${q.name}</b> <em class="mt mt-${q.mode}">${MODE_UA[q.mode]}${q.ult ? " · ульта" : ""}</em><small>${q.desc(1)}</small></div></div>`).join("")}</div></div>`;
 }
 function showStart() {
   let sel = savedHero(); setHero(sel); newRun(); renderSkills(); hud();
   const sv = loadSave();
   const o = OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Legends</h3>
-<p>Лови мандарини кошиком (веди пальцем), качай героя до <b>30 рівня</b> і виживай хвилями. Ульта <b>R</b> — з 6 рівня.</p>
+<p class="tagline">Лови мандарини кошиком, качай героя до <b>30 рівня</b>, виживай хвилями. Навички: <em class="mt mt-active">активна</em> <em class="mt mt-passive">пасивна</em> <em class="mt mt-toggle">перемикач</em> <em class="mt mt-hold">затиснути</em> <em class="mt mt-mash">клікер</em></p>
 ${sv ? `<button id="cont">▶️ Продовжити<br><small style="font-weight:400">${saveLabel(sv)}</small></button>` : ""}
-<div class="cph">🦸 Обери героя для нової гри</div><div class="heroes">${Object.values(HEROES).map(h => heroCard(h, h.id === sel)).join("")}</div>
+<div class="cph">// ОБЕРИ ГЕРОЯ · ${Object.keys(HEROES).length} доступно</div><div class="heroes">${Object.values(HEROES).map(h => heroCard(h, h.id === sel)).join("")}</div><div id="hinfo">${heroInfo(HERO)}</div>
 <button id="go" class="${sv ? "alt" : ""}">🆕 Нова гра: ${HERO.icon} ${HERO.name}</button>
 ${cpButtons(6)}<div class="hint">💾 Гра зберігається після кожної хвилі · 📍 контрольна точка кожні 3 хвилі · сюжет однаковий для всіх героїв</div></div>`);
   o.querySelectorAll("[data-hero]").forEach(b => b.onclick = e => {
     e.stopPropagation(); sel = b.dataset.hero; setHero(sel);
     o.querySelectorAll("[data-hero]").forEach(q => q.classList.toggle("on", q === b));
     o.querySelector("#go").textContent = `🆕 Нова гра: ${HERO.icon} ${HERO.name}`;
+    o.querySelector("#hinfo").innerHTML = heroInfo(HERO);
   });
   bindCps(o);
   o.querySelector("#go").onclick = e => { e.stopPropagation(); setHero(sel); newRun(); renderSkills(); startWave(); };
