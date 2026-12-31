@@ -864,6 +864,7 @@ function showStart() {
 ${sv ? `<button id="cont">▶️ Продовжити<br><small style="font-weight:400">${saveLabel(sv)}</small></button>` : ""}
 <div class="cph">// ОБЕРИ ГЕРОЯ · ${Object.keys(HEROES).length} доступно</div><div class="heroes">${Object.values(HEROES).map(h => heroCard(h, h.id === sel)).join("")}</div><div id="hinfo">${heroInfo(HERO)}</div>
 <button id="go" class="${sv ? "alt" : ""}">🆕 Нова гра: ${HERO.icon} ${HERO.name}</button>
+<a href="../arena/${location.search}" style="text-decoration:none"><button class="arena-btn">🏟 АРЕНА · новий режим<br><small style="font-weight:400">виживання 10 хв · еволюції зброї · Великий Хімік</small></button></a>
 ${cpButtons(6)}<div class="hint">💾 Гра зберігається після кожної хвилі · 📍 контрольна точка кожні 3 хвилі · сюжет однаковий для всіх героїв</div></div>`);
   o.querySelectorAll("[data-hero]").forEach(b => b.onclick = e => {
     e.stopPropagation(); sel = b.dataset.hero; setHero(sel);
