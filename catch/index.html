@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Мандаринопад</title><link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<canvas id="c"></canvas>
+<div class="hud"><span id="sc">0</span><span id="cb"></span><span id="lv">❤️❤️❤️</span></div>
+<div id="ov"></div>
+<script src="../assets/common.js"></script>
+<script>
+// Мандаринопад: catch mandarins/gifts with the basket, dodge firecrackers. Speed and spawn rate ramp up; catching in a row builds a combo.
+const x = OG.canvas("c");
+const ITEMS = [
+  { e: "🍊", p: 1, w: 62 }, { e: "🎁", p: 5, w: 9 }, { e: "⭐", p: 3, w: 6, slow: true },
+  { e: "🧨", bad: true, w: 20 }, { e: "🔋", life: true, w: 3 }
+];
+let S, last = 0, raf;
+const snow = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2, v: 0.02 + Math.random() * 0.05 }));
+function reset() {
+  S = { score: 0, lives: 3, combo: 0, best: 0, items: [], fx: [], t: 0, spawn: 0, px: OG.W() / 2, tx: OG.W() / 2, slow: 0, shake: 0, over: false };
+  hud();
+}
+function pick() {
+  let tot = ITEMS.reduce((a, i) => a + i.w, 0) + S.t * 0.25, r = Math.random() * tot;
+  for (const i of ITEMS) { const w = i.w + (i.bad ? S.t * 0.25 : 0); if ((r -= w) < 0) return i; }
+  return ITEMS[0];
+}
+function hud() {
+  document.getElementById("sc").textContent = "🍊 " + S.score;
+  document.getElementById("cb").textContent = S.combo >= 5 ? "🔥 x" + mult() : "";
+  document.getElementById("lv").textContent = "❤️".repeat(S.lives) + "🖤".repeat(Math.max(0, 3 - S.lives));
+}
+const mult = () => 1 + Math.floor(S.combo / 5);
+function burst(px, py, txt, col) {
+  S.fx.push({ x: px, y: py, txt, col, t: 0 });
+  for (let i = 0; i < 10; i++) S.fx.push({ x: px, y: py, vx: (Math.random() - .5) * 260, vy: -Math.random() * 260, t: 0, dot: col });
+}
+function step(dt) {
+  const W = OG.W(), H = OG.H(), k = S.slow > 0 ? 0.45 : 1;
+  S.t += dt; S.slow -= dt; S.shake = Math.max(0, S.shake - dt * 30);
+  S.px += (S.tx - S.px) * Math.min(1, dt * 18);
+  S.spawn -= dt;
+  if (S.spawn <= 0) {
+    const it = pick();
+    S.items.push({ ...it, x: 30 + Math.random() * (W - 60), y: -40, vy: (160 + S.t * 6 + Math.random() * 60) * (it.bad ? 1.1 : 1), rot: Math.random() * 6, vr: (Math.random() - .5) * 4 });
+    S.spawn = Math.max(0.28, 0.95 - S.t * 0.012);
+  }
+  const by = H - 70, bw = Math.min(110, W * 0.26);
+  for (const o of S.items) {
+    o.y += o.vy * dt * k; o.rot += o.vr * dt;
+    if (!o.done && o.y > by - 20 && o.y < by + 20 && Math.abs(o.x - S.px) < bw / 2 + 10) {
+      o.done = true;
+      if (o.bad) { S.lives--; S.combo = 0; S.shake = 12; OG.vibe(120); burst(o.x, by, "💥", "#ff5a3c"); }
+      else if (o.life) { S.lives = Math.min(5, S.lives + 1); burst(o.x, by, "+❤️", "#7CFC9A"); }
+      else { S.combo++; const g = o.p * mult(); S.score += g; if (o.slow) S.slow = 4; burst(o.x, by, "+" + g, o.p > 1 ? "#ffd84a" : "#ffb347"); OG.vibe(15); }
+      hud();
+    } else if (!o.done && o.y > H + 30) { o.done = true; if (!o.bad && !o.life) { S.combo = 0; hud(); } }
+  }
+  S.items = S.items.filter(o => !o.done);
+  for (const f of S.fx) { f.t += dt; if (f.dot) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 600 * dt; } else f.y -= 50 * dt; }
+  S.fx = S.fx.filter(f => f.t < (f.dot ? 0.6 : 0.9));
+  if (S.lives <= 0 && !S.over) {
+    S.over = true;
+    setTimeout(() => OG.gameOver("catch", "🍊 Мандаринопад", S.score, `<div class="sub">Протримався ${Math.floor(S.t)} с</div>`, start), 500);
+  }
+}
+function draw() {
+  const W = OG.W(), H = OG.H();
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#081429"); g.addColorStop(1, S && S.slow > 0 ? "#2b1f5c" : "#173564");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#ffffffcc";
+  for (const s of snow) { s.y += s.v / 60; if (s.y > 1) { s.y = 0; s.x = Math.random(); } x.beginPath(); x.arc(s.x * W, s.y * H, s.r, 0, 7); x.fill(); }
+  // snowy ground
+  x.fillStyle = "#e8f1ff"; x.beginPath(); x.moveTo(0, H - 28);
+  for (let i = 0; i <= 10; i++) x.quadraticCurveTo(W * (i - .5) / 10, H - 40, W * i / 10, H - 28);
+  x.lineTo(W, H); x.lineTo(0, H); x.fill();
+  if (!S) return;
+  x.save(); if (S.shake) x.translate((Math.random() - .5) * S.shake, (Math.random() - .5) * S.shake);
+  x.textAlign = "center"; x.textBaseline = "middle";
+  for (const o of S.items) { x.save(); x.translate(o.x, o.y); x.rotate(o.bad ? Math.sin(o.rot) * .3 : o.rot * .2); x.font = (o.bad ? 40 : 36) + "px serif"; x.fillText(o.e, 0, 0); x.restore(); }
+  // basket
+  const by = H - 70, bw = Math.min(110, W * 0.26);
+  x.fillStyle = "#8b4a1c"; x.beginPath(); x.moveTo(S.px - bw / 2, by - 12); x.lineTo(S.px + bw / 2, by - 12); x.lineTo(S.px + bw / 2 - 12, by + 26); x.lineTo(S.px - bw / 2 + 12, by + 26); x.closePath(); x.fill();
+  x.strokeStyle = "#c97a3a"; x.lineWidth = 3; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(S.px - bw / 2 + 6, by - 12 + i * 9); x.lineTo(S.px + bw / 2 - 6, by - 12 + i * 9); x.stroke(); }
+  x.fillStyle = "#e53935"; x.fillRect(S.px - bw / 2 - 4, by - 18, bw + 8, 8);
+  x.font = "26px serif"; x.fillText("🍊", S.px - 14, by - 24); x.fillText("🤖", S.px + 16, by - 26);
+  for (const f of S.fx) {
+    if (f.dot) { x.globalAlpha = 1 - f.t / .6; x.fillStyle = f.dot; x.fillRect(f.x, f.y, 4, 4); }
+    else { x.globalAlpha = 1 - f.t / .9; x.fillStyle = f.col; x.font = "bold 26px system-ui"; x.fillText(f.txt, f.x, f.y - 30); }
+  }
+  x.globalAlpha = 1;
+  if (S.slow > 0) { x.fillStyle = "#ffd84a"; x.font = "bold 18px system-ui"; x.fillText("⭐ Сповільнення " + Math.ceil(S.slow) + " с", W / 2, 60); }
+  x.restore();
+}
+function loop(t) { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; if (!S.over) step(dt); draw(); raf = requestAnimationFrame(loop); }
+function move(cx) { if (S) S.tx = Math.max(40, Math.min(OG.W() - 40, cx)); }
+addEventListener("pointermove", e => move(e.clientX));
+addEventListener("pointerdown", e => move(e.clientX));
+addEventListener("keydown", e => { if (!S) return; if (e.key === "ArrowLeft") move(S.tx - 60); if (e.key === "ArrowRight") move(S.tx + 60); });
+function start() { reset(); OG.hide(); }
+reset(); S.over = true; draw();
+OG.overlay(`<div class="card"><h1>🍊 Мандаринопад</h1>
+<p>Лови мандарини кошиком — веди пальцем по екрану.<br>🍊 +1 · ⭐ +3 і сповільнення · 🎁 +5 · 🔋 життя<br>🧨 петарди — обходь! Серія ловів = множник 🔥</p>
+<button id="go">▶️ Грати</button></div>`).querySelector("#go").onclick = (e) => { e.stopPropagation(); start(); };
+cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+</script>
+</body></html>

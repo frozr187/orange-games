@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ялинка-башта</title><link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<canvas id="c"></canvas>
+<div class="hud"><span id="sc">🎄 0</span><span id="pf"></span></div>
+<div id="ov"></div>
+<script src="../assets/common.js"></script>
+<script>
+// Ялинка-башта: a layer slides left-right; tap to drop it. The overhang is cut off, so the tree narrows.
+// Perfect drops (within a few px) keep the width, build a streak, and every 3rd perfect regrows the layer a bit.
+const x = OG.canvas("c");
+const LH = 26, COLORS = ["#1b8a3a", "#23a047", "#2fb553", "#178035"];
+let S, last = 0;
+function reset() {
+  const W = OG.W(), bw = Math.min(260, W * 0.62);
+  S = { layers: [{ x: (W - bw) / 2, w: bw, c: "#6d3b1a", trunk: true }], cur: null, dir: 1, speed: 150, cam: 0, camT: 0, cuts: [], fx: [], perfect: 0, score: 0, over: false, t: 0 };
+  next(); hud();
+}
+function next() {
+  const top = S.layers[S.layers.length - 1], W = OG.W();
+  S.dir = Math.random() < .5 ? 1 : -1;
+  S.cur = { x: S.dir > 0 ? -top.w : W, w: top.w, c: COLORS[S.layers.length % COLORS.length], deco: Math.random() };
+  S.speed = Math.min(430, 150 + S.score * 9);
+}
+function hud() {
+  document.getElementById("sc").textContent = "🎄 " + S.score;
+  document.getElementById("pf").textContent = S.perfect >= 2 ? "✨ ідеально x" + S.perfect : "";
+}
+function drop() {
+  if (S.over || !S.cur) return;
+  const top = S.layers[S.layers.length - 1], c = S.cur;
+  let l = Math.max(c.x, top.x), r = Math.min(c.x + c.w, top.x + top.w);
+  const ly = baseY() - S.layers.length * LH;
+  if (r - l <= 0) { // missed completely
+    S.cuts.push({ x: c.x, w: c.w, y: ly, vy: 0, c: c.c, rot: 0 });
+    S.cur = null; S.over = true; OG.vibe(200);
+    setTimeout(() => OG.gameOver("stack", "🎄 Ялинка-башта", S.score, `<div class="sub">Ідеальних поверхів: ${S.perfAll || 0}</div>`, start), 900);
+    return;
+  }
+  if (Math.abs(c.x - top.x) <= 5) { // perfect
+    l = top.x; r = top.x + top.w; S.perfect++; S.perfAll = (S.perfAll || 0) + 1;
+    let w = r - l; if (S.perfect % 3 === 0) { const g = Math.min(18, Math.min(260, OG.W() * .62) - w); l -= g / 2; w += g; r = l + w; }
+    for (let i = 0; i < 16; i++) S.fx.push({ x: l + Math.random() * (r - l), y: ly, vx: (Math.random() - .5) * 120, vy: -60 - Math.random() * 160, t: 0 });
+    OG.vibe(25);
+  } else {
+    S.perfect = 0;
+    if (c.x < l) S.cuts.push({ x: c.x, w: l - c.x, y: ly, vy: 0, c: c.c, rot: 0, vr: -2 });
+    if (c.x + c.w > r) S.cuts.push({ x: r, w: c.x + c.w - r, y: ly, vy: 0, c: c.c, rot: 0, vr: 2 });
+    OG.vibe(10);
+  }
+  S.layers.push({ x: l, w: r - l, c: c.c, deco: c.deco });
+  S.score++; S.camT = Math.max(0, (S.layers.length - 8) * LH);
+  hud(); next();
+}
+const baseY = () => OG.H() - 60;
+function step(dt) {
+  S.t += dt;
+  S.cam += (S.camT - S.cam) * Math.min(1, dt * 6);
+  if (S.cur) { S.cur.x += S.dir * S.speed * dt; const W = OG.W(); if (S.cur.x > W - S.cur.w * .2 && S.dir > 0) S.dir = -1; if (S.cur.x < -S.cur.w * .8 && S.dir < 0) S.dir = 1; }
+  for (const k of S.cuts) { k.vy += 900 * dt; k.y += k.vy * dt; k.rot += (k.vr || 0) * dt; }
+  S.cuts = S.cuts.filter(k => k.y < OG.H() + S.cam + 200);
+  for (const f of S.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; }
+  S.fx = S.fx.filter(f => f.t < .8);
+}
+function layer(L, y) {
+  x.fillStyle = L.c; const r = 6;
+  x.beginPath(); x.roundRect ? x.roundRect(L.x, y, L.w, LH - 2, r) : x.rect(L.x, y, L.w, LH - 2); x.fill();
+  x.fillStyle = "#ffffff18"; x.fillRect(L.x + 3, y + 2, L.w - 6, 5);
+  if (!L.trunk && L.w > 24) { // garland lights
+    const n = Math.max(1, Math.floor(L.w / 22)), cols = ["#ff4d4d", "#ffd84a", "#4dc3ff", "#ff8cf0"];
+    for (let i = 0; i < n; i++) { x.fillStyle = cols[(i + Math.floor((L.deco || 0) * 4)) % 4]; x.globalAlpha = .6 + .4 * Math.sin(S.t * 4 + i + (L.deco || 0) * 9);
+      x.beginPath(); x.arc(L.x + (i + .5) * L.w / n, y + LH / 2 + 2, 3.2, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+  }
+}
+function draw() {
+  const W = OG.W(), H = OG.H();
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#050d1f"); g.addColorStop(1, "#16305c"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#fff"; for (let i = 0; i < 60; i++) { const sx = (i * 97.3) % W, sy = ((i * 53.7) + (S ? S.cam * .3 : 0)) % H; x.globalAlpha = .3 + .5 * ((i * 7) % 10) / 10; x.fillRect(sx, sy, 2, 2); }
+  x.globalAlpha = 1;
+  if (!S) return;
+  x.save(); x.translate(0, S.cam);
+  x.fillStyle = "#e8f1ff"; x.fillRect(0, baseY() + LH, W, 400);
+  S.layers.forEach((L, i) => layer(L, baseY() - i * LH));
+  if (S.cur) layer(S.cur, baseY() - S.layers.length * LH);
+  for (const k of S.cuts) { x.save(); x.translate(k.x + k.w / 2, k.y + LH / 2); x.rotate(k.rot); x.fillStyle = k.c; x.fillRect(-k.w / 2, -LH / 2, k.w, LH - 2); x.restore(); }
+  x.fillStyle = "#ffd84a"; for (const f of S.fx) { x.globalAlpha = 1 - f.t / .8; x.fillRect(f.x, f.y, 3, 3); }
+  x.globalAlpha = 1;
+  if (S.over && S.layers.length > 1) { const t = S.layers[S.layers.length - 1]; x.font = "34px serif"; x.textAlign = "center"; x.fillText("⭐", t.x + t.w / 2, baseY() - S.layers.length * LH + 8); }
+  x.restore();
+}
+function loop(t) { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; if (S && !S.overlay) step(dt); draw(); requestAnimationFrame(loop); }
+addEventListener("pointerdown", () => { if (S && !S.overlay) drop(); });
+addEventListener("keydown", e => { if (e.code === "Space" && S && !S.overlay) drop(); });
+function start() { reset(); S.overlay = false; OG.hide(); }
+reset(); S.overlay = true;
+OG.overlay(`<div class="card"><h1>🎄 Ялинка-башта</h1>
+<p>Поверх ялинки їздить туди-сюди — тисни будь-де, щоб поставити його.<br>Що звисає — відрізається, ялинка вужчає.<br>✨ Ідеальне попадання зберігає ширину, а кожне 3-тє підряд — трохи розширює.</p>
+<button id="go">▶️ Грати</button></div>`).querySelector("#go").onclick = (e) => { e.stopPropagation(); start(); };
+requestAnimationFrame(loop);
+</script>
+</body></html>
