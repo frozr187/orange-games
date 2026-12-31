@@ -647,13 +647,33 @@ $("shop").addEventListener("click", e => {
 
 // ---------- save / load ----------
 const SAVE_KEY = "og_catch_save_v1";
+const CP_KEY = "og_catch_cp_v1";
+function snapshot(where) {
+  return { v: 1, t: Date.now(), where,
+    S: { wave: S.wave, score: S.score, gold: S.gold, chapter: S.chapter, story: S.story, stats: S.stats, offers: S.offers, lastBonus: S.lastBonus || 0 },
+    H: { lvl: H.lvl, xp: H.xp, sp: H.sp, stp: H.stp, pts: H.pts, sk: H.sk, hp: H.hp, mana: H.mana, inv: H.inv } };
+}
 function saveGame(where) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), where,
-      S: { wave: S.wave, score: S.score, gold: S.gold, chapter: S.chapter, story: S.story, stats: S.stats, offers: S.offers, lastBonus: S.lastBonus || 0 },
-      H: { lvl: H.lvl, xp: H.xp, sp: H.sp, stp: H.stp, pts: H.pts, sk: H.sk, hp: H.hp, mana: H.mana, inv: H.inv } }));
-    float("💾", OG.W() - 24, 70, "#7CFC9A", 18);
+    const snap = snapshot(where);
+    localStorage.setItem(SAVE_KEY, JSON.stringify(snap));
+    let cp = false;
+    if (S.wave % 3 === 0 || where !== "shop") {
+      const all = loadCps(); all[`${String(S.wave).padStart(3, "0")}-${where}`] = snap;
+      const keys = Object.keys(all).sort(); while (keys.length > 15) delete all[keys.shift()];
+      localStorage.setItem(CP_KEY, JSON.stringify(all)); cp = true;
+    }
+    float(cp ? "📍 Контрольна точка" : "💾", OG.W() - (cp ? 90 : 24), 70, "#7CFC9A", cp ? 15 : 18);
   } catch (e) {}
+}
+function loadCps() { try { return JSON.parse(localStorage.getItem(CP_KEY)) || {}; } catch (e) { return {}; } }
+function cpButtons(max) {
+  const all = loadCps(), keys = Object.keys(all).sort().reverse().slice(0, max);
+  if (!keys.length) return "";
+  return `<div class="cps"><div class="cph">📍 Контрольні точки</div>${keys.map(k => `<button class="cpb" data-cp="${k}">${all[k].where === "base" ? "🛠 " : all[k].where === "ribase" ? "🦾 " : "🌊 "}${saveLabel(all[k])}</button>`).join("")}</div>`;
+}
+function bindCps(root) {
+  root.querySelectorAll("[data-cp]").forEach(b => b.onclick = e => { e.stopPropagation(); const sv = loadCps()[b.dataset.cp]; if (sv) { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); resume(sv); } });
 }
 function loadSave() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY)); return v && v.v === 1 ? v : null; } catch (e) { return null; } }
 function saveLabel(sv) { return `розділ ${sv.S.chapter} · хвиля ${sv.S.wave} · рівень ${sv.H.lvl}${sv.where === "base" ? " · база Д.Білла" : sv.where === "ribase" ? " · база Robotics Industrials" : ""}`; }
@@ -674,8 +694,10 @@ function gameOver() {
   const sv = loadSave();
   const cont = sv ? `<button id="cont" class="alt">↩️ З останнього збереження<br><small style="font-weight:400">${saveLabel(sv)}</small></button>` : "";
   setTimeout(() => {
-    OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra + cont, () => { newRun(); renderSkills(); startWave(); });
+    OG.gameOver("catch", "🍊 Мандаринопад", S.score + (S.wave - 1) * 25, extra + cont + cpButtons(4), () => { newRun(); renderSkills(); startWave(); });
     const c = document.getElementById("cont"); if (c) c.onclick = e => { e.stopPropagation(); resume(sv); };
+    const ag = document.getElementById("again"); if (ag) { ag.textContent = "🆕 Нова гра з нуля"; ag.classList.add("ghost"); }
+    bindCps($("ov"));
   }, 700);
 }
 function loop(t) {
@@ -727,7 +749,8 @@ OG.overlay(`<div class="card wide"><h1>🍊 Мандаринопад</h1><h3>Leg
 🧨💣 — шкода! · 🌀 спіймай аномалію, бо як впаде — буде хаос<br>
 Між хвилями 15 с: крамниця, артефакти, характеристики. Кожна 5-та хвиля — бос ☃️</p>
 ${loadSave() ? `<button id="cont">▶️ Продовжити<br><small style="font-weight:400">${saveLabel(loadSave())}</small></button><button id="go" class="alt">🆕 Нова гра</button>` : `<button id="go">▶️ Почати</button>`}
-<div class="hint">💾 Гра зберігається після кожної хвилі</div></div>`);
+${cpButtons(6)}<div class="hint">💾 Гра зберігається після кожної хвилі · 📍 контрольна точка кожні 3 хвилі</div></div>`);
+bindCps($("ov"));
 $("ov").querySelector("#go").onclick = e => { e.stopPropagation(); startWave(); };
 if ($("ov").querySelector("#cont")) $("ov").querySelector("#cont").onclick = e => { e.stopPropagation(); resume(loadSave()); };
 requestAnimationFrame(loop);
